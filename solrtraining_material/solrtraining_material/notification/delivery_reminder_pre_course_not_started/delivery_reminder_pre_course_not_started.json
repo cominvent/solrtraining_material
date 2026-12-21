@@ -1,0 +1,27 @@
+{
+ "attach_print": 0,
+ "channel": "Email",
+ "condition": "doc.rule == \"precourse_not_started\" and doc.language == \"en\"",
+ "condition_type": "Python",
+ "creation": "2026-12-21 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Notification",
+ "document_type": "Delivery Reminder Sent",
+ "enabled": 1,
+ "event": "New",
+ "is_standard": 1,
+ "message": "<p>Hi {{ doc.member_name | e }},</p>\n<p>Before the first day of <strong>{{ doc.batch_title | e }}</strong>, on {{ doc.day_text }}, there is some work to do on your own. It looks like you have not started it yet.</p>\n<p>It is all on the batch page, under \"Before the course\":<br>\n<a href=\"{{ doc.link }}\">Open the batch</a></p>\n<p>Solr Training</p>\n",
+ "message_type": "HTML",
+ "modified": "2026-12-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Reminder Pre-course Not Started",
+ "owner": "Administrator",
+ "recipients": [
+  {
+   "receiver_by_document_field": "member"
+  }
+ ],
+ "send_system_notification": 0,
+ "subject": "{{ doc.batch_title }}: time to start the pre-course"
+}

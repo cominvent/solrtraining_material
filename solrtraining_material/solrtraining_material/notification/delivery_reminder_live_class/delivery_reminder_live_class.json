@@ -1,0 +1,27 @@
+{
+ "attach_print": 0,
+ "channel": "Email",
+ "condition": "doc.rule == \"live_class\" and doc.language == \"en\"",
+ "condition_type": "Python",
+ "creation": "2026-12-21 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Notification",
+ "document_type": "Delivery Reminder Sent",
+ "enabled": 1,
+ "event": "New",
+ "is_standard": 1,
+ "message": "<p>Hi {{ doc.member_name | e }},</p>\n<p>The live class <strong>{{ doc.class_title | e }}</strong> of {{ doc.batch_title | e }} starts on {{ doc.day_text }} at {{ doc.time_text }} ({{ doc.timezone }}).</p>\n{% if doc.join_url %}<p><a href=\"{{ doc.join_url }}\">Join the online session</a></p>{% endif %}\n<p>The plan and the join link are also on the batch page:<br>\n<a href=\"{{ doc.link }}\">Open the batch</a></p>\n<p>Solr Training</p>\n",
+ "message_type": "HTML",
+ "modified": "2026-12-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Reminder Live Class",
+ "owner": "Administrator",
+ "recipients": [
+  {
+   "receiver_by_document_field": "member"
+  }
+ ],
+ "send_system_notification": 0,
+ "subject": "Soon: {{ doc.class_title }}"
+}

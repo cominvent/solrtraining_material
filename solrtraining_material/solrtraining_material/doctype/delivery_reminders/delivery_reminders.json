@@ -1,0 +1,190 @@
+{
+ "actions": [],
+ "autoname": "field:batch",
+ "creation": "2026-12-19 00:00:00.000000",
+ "description": "The reminders and nudges of one delivery: one document per LMS Batch, written by solrtraining.com's sync.py --delivery from the delivery file, and read by solrtraining_material.reminders.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "delivery",
+  "first_day",
+  "language",
+  "precourse_section",
+  "precourse_start",
+  "precourse_done_by",
+  "precourse_courses",
+  "classroom_section",
+  "classroom_day",
+  "classroom_day_days_before",
+  "classroom_day_at",
+  "live_section",
+  "live_class",
+  "live_class_hours_before",
+  "nudge_section",
+  "precourse_not_started",
+  "precourse_not_started_days_after_enrolment",
+  "precourse_not_completed",
+  "precourse_not_completed_days_before_day_1"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The delivery file this was written from (deliveries/<name>.yaml).",
+   "fieldname": "delivery",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Delivery",
+   "read_only": 1
+  },
+  {
+   "description": "The first day of class. The batch may start earlier, with the pre-course. Without it only live classes are reminded.",
+   "fieldname": "first_day",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "First day of class"
+  },
+  {
+   "default": "en",
+   "description": "The language of the mails. A language is offered here once the app has its texts.",
+   "fieldname": "language",
+   "fieldtype": "Select",
+   "label": "Language",
+   "options": "en",
+   "reqd": 1
+  },
+  {
+   "fieldname": "precourse_section",
+   "fieldtype": "Section Break",
+   "label": "Pre-course"
+  },
+  {
+   "fieldname": "precourse_start",
+   "fieldtype": "Date",
+   "label": "Start from",
+   "description": "The days after enrolment are counted from here for a student enrolled earlier."
+  },
+  {
+   "fieldname": "precourse_done_by",
+   "fieldtype": "Date",
+   "label": "Done by",
+   "description": "For information: no reminder uses it."
+  },
+  {
+   "fieldname": "precourse_courses",
+   "fieldtype": "Table",
+   "label": "Pre-course courses",
+   "options": "Delivery Reminder Course"
+  },
+  {
+   "fieldname": "classroom_section",
+   "fieldtype": "Section Break",
+   "label": "Before a classroom day"
+  },
+  {
+   "default": "0",
+   "fieldname": "classroom_day",
+   "fieldtype": "Check",
+   "label": "Send"
+  },
+  {
+   "depends_on": "classroom_day",
+   "fieldname": "classroom_day_days_before",
+   "fieldtype": "Int",
+   "label": "Days before",
+   "non_negative": 1
+  },
+  {
+   "depends_on": "classroom_day",
+   "fieldname": "classroom_day_at",
+   "fieldtype": "Time",
+   "label": "At",
+   "mandatory_depends_on": "classroom_day"
+  },
+  {
+   "fieldname": "live_section",
+   "fieldtype": "Section Break",
+   "label": "Before a live class"
+  },
+  {
+   "default": "0",
+   "fieldname": "live_class",
+   "fieldtype": "Check",
+   "label": "Send"
+  },
+  {
+   "depends_on": "live_class",
+   "fieldname": "live_class_hours_before",
+   "fieldtype": "Int",
+   "label": "Hours before",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "nudge_section",
+   "fieldtype": "Section Break",
+   "label": "Pre-course nudges"
+  },
+  {
+   "default": "0",
+   "fieldname": "precourse_not_started",
+   "fieldtype": "Check",
+   "label": "Nudge students who have not started"
+  },
+  {
+   "depends_on": "precourse_not_started",
+   "description": "At once, if the first day of class is nearer than this.",
+   "fieldname": "precourse_not_started_days_after_enrolment",
+   "fieldtype": "Int",
+   "label": "Days after enrolment",
+   "non_negative": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "precourse_not_completed",
+   "fieldtype": "Check",
+   "label": "Nudge students who are not done"
+  },
+  {
+   "depends_on": "precourse_not_completed",
+   "fieldname": "precourse_not_completed_days_before_day_1",
+   "fieldtype": "Int",
+   "label": "Days before the first day of class",
+   "non_negative": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Reminders",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

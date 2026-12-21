@@ -1,0 +1,6 @@
+<p>Hi {{ doc.member_name | e }},</p>
+<p>The live class <strong>{{ doc.class_title | e }}</strong> of {{ doc.batch_title | e }} starts on {{ doc.day_text }} at {{ doc.time_text }} ({{ doc.timezone }}).</p>
+{% if doc.join_url %}<p><a href="{{ doc.join_url }}">Join the online session</a></p>{% endif %}
+<p>The plan and the join link are also on the batch page:<br>
+<a href="{{ doc.link }}">Open the batch</a></p>
+<p>Solr Training</p>

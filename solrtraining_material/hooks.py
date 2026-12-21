@@ -8,3 +8,13 @@ app_license = "Apache-2.0"
 # Frappe asks custom renderers first for every website path; ours answers only
 # for /material/… (see renderer.MaterialRenderer.can_render).
 page_renderer = ["solrtraining_material.renderer.MaterialRenderer"]
+
+# Reminders and pre-course nudges of a delivery (cominvent/solrtraining-frappe#24).
+# They replace the LMS's own daily reminders, which are stopped after every migrate.
+after_install = "solrtraining_material.reminders.stop_lms_reminders"
+after_migrate = ["solrtraining_material.reminders.stop_lms_reminders"]
+# A log row or a batch's settings must not stop anyone deleting the batch or the student.
+ignore_links_on_delete = ["Delivery Reminders", "Delivery Reminder Sent"]
+scheduler_events = {
+	"hourly": ["solrtraining_material.reminders.run"],
+}
