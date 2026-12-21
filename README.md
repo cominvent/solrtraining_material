@@ -49,6 +49,36 @@ Set `SOLRTRAINING_MATERIAL_XACCEL` (e.g. `/protected-material`) and add a matchi
 an `X-Accel-Redirect` and nginx streams the file. Without it, the app streams
 the bytes itself — fine for decks and lab bundles.
 
+## Reminders and pre-course nudges
+
+The app also sends the reminders of a delivery (cominvent/solrtraining-frappe#24).
+solrtraining.com's `sync.py --delivery` writes one **Delivery Reminders** document per
+`LMS Batch`, from the delivery file: which rules are on, their offsets, the pre-course
+courses and dates, and the first day of class. Everything else is read from the LMS, so
+a class moved by hand moves its reminder: classroom days from the batch timetable (on or
+after the first day, and not a day with a live class), live classes from `LMS Live
+Class`, students from `LMS Batch Enrollment`, progress from `LMS Enrollment`.
+
+Every 15 minutes `solrtraining_material.reminders.run` works out what is due and inserts
+one **Delivery Reminder Sent** per student and occasion. That insert is what sends the
+mail: a standard Notification of this app (`solrtraining_material/notification/`)
+fires on New with the rule's text. The row's `key` is unique, so nothing goes twice. A
+mail is sent only between its due time and the start of its occasion; if the job was
+down past that, it is dropped, not sent late.
+
+| Rule | Sent |
+|---|---|
+| `classroom_day` | `days_before` days before each classroom day, at `at` |
+| `live_class` | `hours_before` hours before each live class |
+| `precourse_not_started` | `days_after_enrolment` days after enrolment, or at once if day 1 is nearer, to a student with no progress in any pre-course course |
+| `precourse_not_completed` | `days_before_day_1` days before day 1 at 09:00, to a student who has not completed every pre-course course |
+
+The LMS's own "batch starts tomorrow" and "your class is today" jobs are stopped after
+every migrate (`after_migrate`), so a student never gets both.
+
+The texts are the `.md` files beside each notification. Change the file, and bump
+`modified` in its `.json`, or the next migrate keeps the old text.
+
 ## Install
 
 ```sh

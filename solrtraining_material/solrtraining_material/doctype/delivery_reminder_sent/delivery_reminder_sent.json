@@ -1,0 +1,151 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-21 00:00:00.000000",
+ "description": "One reminder or nudge sent to one student. Inserting it is what sends the mail: a standard Notification of this app fires on New, with the rule's text. Its key makes sure nothing is sent twice.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "key",
+  "rule",
+  "batch",
+  "batch_title",
+  "member",
+  "member_name",
+  "occasion",
+  "occasion_title",
+  "starts",
+  "when_text",
+  "day_text",
+  "weekday_text",
+  "link",
+  "join_url"
+ ],
+ "fields": [
+  {
+   "fieldname": "key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1,
+   "description": "rule:batch:member:occasion"
+  },
+  {
+   "fieldname": "rule",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Rule",
+   "options": "classroom_day\nlive_class\nprecourse_not_started\nprecourse_not_completed",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "batch_title",
+   "fieldtype": "Data",
+   "label": "Batch title",
+   "read_only": 1
+  },
+  {
+   "fieldname": "member",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "member_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "occasion",
+   "fieldtype": "Data",
+   "label": "Occasion",
+   "read_only": 1,
+   "description": "The classroom day, the live class, or the pre-course."
+  },
+  {
+   "fieldname": "occasion_title",
+   "fieldtype": "Data",
+   "label": "Occasion title",
+   "read_only": 1
+  },
+  {
+   "fieldname": "starts",
+   "fieldtype": "Datetime",
+   "label": "Starts",
+   "read_only": 1,
+   "description": "When the occasion starts, in the batch's time zone."
+  },
+  {
+   "fieldname": "when_text",
+   "fieldtype": "Data",
+   "label": "When, in words",
+   "read_only": 1,
+   "description": "e.g. Monday 21 December at 09:00"
+  },
+  {
+   "fieldname": "day_text",
+   "fieldtype": "Data",
+   "label": "Day, in words",
+   "read_only": 1
+  },
+  {
+   "fieldname": "weekday_text",
+   "fieldtype": "Data",
+   "label": "Weekday",
+   "read_only": 1
+  },
+  {
+   "fieldname": "link",
+   "fieldtype": "Data",
+   "label": "Link",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "join_url",
+   "fieldtype": "Small Text",
+   "label": "Join link",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Reminder Sent",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "role": "Moderator"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "occasion_title"
+}

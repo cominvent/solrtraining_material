@@ -1,0 +1,161 @@
+"""Tests for what the reminder job sends, and when (cominvent/solrtraining-frappe#24).
+
+`reminders.due` has no Frappe in it, so these run anywhere:
+
+    python3 -m pytest tests/ -q      (or: python3 tests/test_reminders.py)
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+import unittest
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from solrtraining_material import reminders  # noqa: E402
+
+OSLO = ZoneInfo("Europe/Oslo")
+APP = ROOT / "solrtraining_material" / "solrtraining_material"
+
+
+def at(s: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(s).replace(tzinfo=OSLO)
+
+
+# A delivery like Tromsø: pre-course, two classroom days, a live class later.
+BATCH = {"name": "tromso", "title": "Tromsø", "timezone": "Europe/Oslo",
+         "start_time": dt.timedelta(hours=9)}
+CFG = {"first_day": "2027-02-17", "precourse_courses": ["d1"],
+       "classroom_day": 1, "classroom_day_days_before": 1, "classroom_day_at": "16:00:00",
+       "live_class": 1, "live_class_hours_before": 2,
+       "precourse_not_started": 1, "precourse_not_started_days_after_enrolment": 7,
+       "precourse_not_completed": 1, "precourse_not_completed_days_before_day_1": 5}
+# the pre-course row on its start date, two classroom days, and a Zoom day with chapters
+DAYS = ["2027-01-27", "2027-02-17", "2027-02-17", "2027-02-18", "2027-02-24"]
+CLASSES = [{"name": "LC1", "title": "Zoom 1", "date": "2027-02-24",
+            "time": dt.timedelta(hours=13), "join_url": "https://zoom.us/j/1"}]
+ANNA = {"member": "anna@example.com", "member_name": "Anna",
+        "enrolled": at("2027-01-20T10:00")}
+BO = {"member": "bo@example.com", "member_name": "Bo", "enrolled": at("2027-02-15T10:00")}
+
+
+def due(now, students=(ANNA,), progress=None, cfg=None, sent=frozenset()):
+    return reminders.due(cfg or CFG, BATCH, DAYS, CLASSES, list(students), progress or {},
+                         now, sent)
+
+
+def rules(out):
+    return sorted((m["rule"], m["occasion"], m["member"]) for m in out)
+
+
+class ClassroomDays(unittest.TestCase):
+    def test_the_afternoon_before_each_classroom_day_and_not_before(self):
+        self.assertEqual(rules(due(at("2027-02-16T15:59"), progress={(ANNA["member"], "d1"): 100})), [])
+        out = due(at("2027-02-16T16:00"), progress={(ANNA["member"], "d1"): 100})
+        self.assertEqual(rules(out), [("classroom_day", "2027-02-17", ANNA["member"])])
+        self.assertEqual(out[0]["starts"], at("2027-02-17T09:00"))
+        self.assertEqual(out[0]["when_text"], "Wednesday 17 February at 09:00")
+
+    def test_never_for_the_pre_course_row_nor_a_live_class_day(self):
+        done = {(ANNA["member"], "d1"): 100}
+        self.assertEqual(rules(due(at("2027-01-26T17:00"), progress=done)), [])
+        self.assertEqual([r for r in rules(due(at("2027-02-23T17:00"), progress=done))
+                          if r[0] == "classroom_day"], [])
+
+    def test_not_once_the_day_has_begun(self):
+        done = {(ANNA["member"], "d1"): 100}
+        self.assertEqual(rules(due(at("2027-02-17T09:00"), progress=done)), [])
+
+    def test_sent_once(self):
+        done = {(ANNA["member"], "d1"): 100}
+        key = due(at("2027-02-16T16:00"), progress=done)[0]["key"]
+        self.assertEqual(due(at("2027-02-16T16:15"), progress=done, sent={key}), [])
+
+
+class LiveClasses(unittest.TestCase):
+    def test_two_hours_before_with_the_join_link(self):
+        done = {(ANNA["member"], "d1"): 100}
+        self.assertEqual(due(at("2027-02-24T10:59"), progress=done), [])
+        out = due(at("2027-02-24T11:00"), progress=done)
+        self.assertEqual(rules(out), [("live_class", "LC1", ANNA["member"])])
+        self.assertEqual(out[0]["join_url"], "https://zoom.us/j/1")
+        self.assertEqual(due(at("2027-02-24T13:00"), progress=done), [])
+
+
+class PreCourse(unittest.TestCase):
+    def test_not_started_seven_days_after_enrolment(self):
+        self.assertEqual(rules(due(at("2027-01-27T09:59"))), [])
+        self.assertEqual(rules(due(at("2027-01-27T10:00"))),
+                         [("precourse_not_started", "precourse", ANNA["member"])])
+
+    def test_not_started_at_once_when_day_1_is_nearer(self):
+        out = due(at("2027-02-15T10:00"), students=[BO])
+        self.assertIn(("precourse_not_started", "precourse", BO["member"]), rules(out))
+
+    def test_a_student_who_has_started_gets_no_not_started_nudge(self):
+        out = due(at("2027-01-28T10:00"), progress={(ANNA["member"], "d1"): 10})
+        self.assertEqual(rules(out), [])
+
+    def test_not_completed_five_days_before_day_1_to_those_not_done(self):
+        out = due(at("2027-02-12T09:00"), students=[ANNA, BO],
+                  progress={(ANNA["member"], "d1"): 100, (BO["member"], "d1"): 40})
+        self.assertEqual([r for r in rules(out) if r[0] == "precourse_not_completed"],
+                         [("precourse_not_completed", "precourse", BO["member"])])
+
+    def test_nothing_after_day_1_has_begun(self):
+        out = due(at("2027-02-17T09:00"))
+        self.assertEqual([r for r in rules(out) if r[0].startswith("precourse")], [])
+
+
+class Rules(unittest.TestCase):
+    def test_a_rule_that_is_off_sends_nothing(self):
+        off = {**CFG, **{r: 0 for r in reminders.RULES}}
+        for when in ("2027-01-27T10:00", "2027-02-12T09:00", "2027-02-16T16:00",
+                     "2027-02-24T11:00"):
+            self.assertEqual(due(at(when), cfg=off), [])
+
+    def test_time_fields_in_every_spelling(self):
+        for v in ("16:00", "16:00:00", dt.timedelta(hours=16), dt.time(16, 0)):
+            self.assertEqual(reminders.as_time(v), dt.time(16, 0))
+
+
+class Shipped(unittest.TestCase):
+    """The doctypes and notifications this app installs on migrate."""
+
+    def test_a_notification_per_rule_reading_only_fields_the_log_has(self):
+        sent = json.loads((APP / "doctype/delivery_reminder_sent/delivery_reminder_sent.json")
+                          .read_text())
+        fields = {f["fieldname"] for f in sent["fields"]}
+        self.assertEqual(set(json.loads(json.dumps(reminders.RULES))),
+                         set(next(f for f in sent["fields"] if f["fieldname"] == "rule")
+                             ["options"].split("\n")))
+        seen = set()
+        for path in (APP / "notification").glob("*/*.json"):
+            n = json.loads(path.read_text())
+            self.assertEqual((n["document_type"], n["event"], n["is_standard"]),
+                             ("Delivery Reminder Sent", "New", 1))
+            # Frappe 16 checks `condition` only when condition_type says Python; left
+            # out, every notification fired for every rule (seen on a local site).
+            self.assertEqual(n["condition_type"], "Python")
+            self.assertEqual(n["recipients"], [{"receiver_by_document_field": "member"}])
+            seen.add(n["condition"].split('"')[1])
+            text = n["subject"] + path.with_suffix(".md").read_text()
+            import re
+            used = set(re.findall(r"doc\.(\w+)", text))
+            self.assertLessEqual(used, fields, path.name)
+            self.assertEqual(path.with_suffix(".md").read_text(), n["message"])
+        self.assertEqual(seen, set(reminders.RULES))
+
+    def test_the_job_fills_every_field_the_mails_use(self):
+        out = due(at("2027-02-24T11:00"), progress={(ANNA["member"], "d1"): 100})[0]
+        for f in ("member", "member_name", "occasion_title", "when_text", "day_text",
+                  "weekday_text", "join_url", "key", "rule", "starts"):
+            self.assertIn(f, out)
+
+
+if __name__ == "__main__":
+    unittest.main()

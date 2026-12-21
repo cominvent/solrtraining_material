@@ -1,0 +1,27 @@
+{
+ "attach_print": 0,
+ "channel": "Email",
+ "condition": "doc.rule == \"classroom_day\"",
+ "condition_type": "Python",
+ "creation": "2026-12-21 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Notification",
+ "document_type": "Delivery Reminder Sent",
+ "enabled": 1,
+ "event": "New",
+ "is_standard": 1,
+ "message": "Hi {{ doc.member_name }},\n\nThis is a reminder that **{{ doc.batch_title }}** meets in class on {{ doc.when_text }}.\n\nThe plan for the day, with every chapter, is on the batch page:\n[Open the batch]({{ doc.link }})\n\nSee you there,\nSolr Training\n",
+ "message_type": "Markdown",
+ "modified": "2026-12-21 06:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Reminder Classroom Day",
+ "owner": "Administrator",
+ "recipients": [
+  {
+   "receiver_by_document_field": "member"
+  }
+ ],
+ "send_system_notification": 0,
+ "subject": "Reminder: {{ doc.occasion_title }}"
+}
