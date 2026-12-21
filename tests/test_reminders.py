@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from solrtraining_material import reminders  # noqa: E402
+from solrtraining_material import mails, reminders  # noqa: E402
 
 OSLO = ZoneInfo("Europe/Oslo")
 APP = ROOT / "solrtraining_material" / "solrtraining_material"
@@ -323,6 +323,9 @@ class Shipped(unittest.TestCase):
         starts = dt.datetime(2027, 2, 24, 13, 0)
         doc = {"member_name": "Anna <b>", "batch_title": "Search & Solr", "class_title": "Q & A",
                "timezone": "Europe/Oslo", "link": "https://lms/b", "join_url": "https://zoom/1",
+               "instructor_name": "Kari", "instructor_email": "kari@example.com",
+               "card_open": mails.card_open("Search & Solr", "https://lms", "/logo.png", "Brand"),
+               "card_close": mails.CARD_CLOSE,
                "day_text": reminders.day_text(starts, "en"),
                "weekday_text": reminders.weekday_text(starts, "en"),
                "time_text": reminders.time_text(starts, "en")}
@@ -332,6 +335,17 @@ class Shipped(unittest.TestCase):
             for text in (html, subject):
                 self.assertNotRegex(text, r"\{\{|\}\}|\{%|\*\*", path.name)
             self.assertIn("Anna &lt;b&gt;", html)
+            # signed by the instructor, in the card, and in the students' words
+            self.assertIn("<p>Kari, Solrtraining.com</p>", html)
+            self.assertIn('<a href="mailto:kari@example.com">', html)
+            self.assertTrue(html.startswith('<table class="body-table with-container"'))
+            for t in ("table", "tr", "td"):
+                self.assertEqual(html.count(f"<{t}"), html.count(f"</{t}>"), (path.name, t))
+            self.assertNotRegex(html, "(?i)batch")
+            alone = env.from_string(n["message"]).render(
+                doc={**doc, "instructor_name": "", "instructor_email": ""})
+            self.assertIn("<p>Solrtraining.com</p>", alone)
+            self.assertNotIn("Questions?", alone)
             self.assertIn("Search &amp; Solr", html)
             self.assertIn('<a href="https://lms/b">', html)
             if "Live Class" in n["name"]:
@@ -339,6 +353,40 @@ class Shipped(unittest.TestCase):
                 self.assertIn('<a href="https://zoom/1">', html)
                 none = env.from_string(n["message"]).render(doc={**doc, "join_url": None})
                 self.assertNotIn("Join the online session", none)
+
+    @unittest.skipUnless(MAIL_LIBS, "needs babel and jinja2, which Frappe has")
+    def test_the_enrolment_mail(self):
+        from jinja2 import DebugUndefined
+        from jinja2.sandbox import SandboxedEnvironment
+        env = SandboxedEnvironment(undefined=DebugUndefined)
+
+        def mail(**facts):
+            t = {"day_text": "Wednesday 17 February", "time_text": "09:00", "precourse": True,
+                 "precourse_open": False, "precourse_start_text": "Wednesday 27 January",
+                 "precourse_done_by_text": "Friday 12 February", "online": True,
+                 "instructor": {"name": "Kari", "email": "kari@example.com"}, **facts}
+            # what the LMS passes, medium included, which the mail leaves out
+            html = env.from_string(mails.ENROLMENT_FILE.read_text()).render(
+                name="b", title="Search & Solr", student_name="Anna <b>", medium="Offline",
+                training_facts=lambda name: t,
+                frappe=SimpleNamespace(utils=SimpleNamespace(get_url=lambda p: "https://lms" + p)))
+            self.assertNotRegex(html, r"\{\{|\}\}|\{%|Offline|Medium")
+            return " ".join(re.sub(r"<[^>]+>", "", html).split()), html
+
+        text, html = mail()
+        self.assertEqual(text, (
+            "Hi Anna &lt;b&gt;, You are enrolled in Search &amp; Solr. The training starts on "
+            "Wednesday 17 February at 09:00. There is some work to do on your own before then. "
+            "You can start on Wednesday 27 January, and should be done by Friday 12 February. "
+            "The training page has the full plan, all the material and the links to the online "
+            "sessions: Open the training page Questions? Write to kari@example.com. "
+            "Kari, Solrtraining.com"))
+        self.assertIn('href="https://lms/lms/batches/b"', html)
+        self.assertIn("You can start now, and", mail(precourse_open=True)[0])
+        plain, _ = mail(precourse=False, online=False, instructor={"name": "", "email": ""})
+        self.assertNotIn("on your own", plain)
+        self.assertTrue(plain.endswith("the full plan and all the material: "
+                                       "Open the training page Solrtraining.com"), plain)
 
 
 if __name__ == "__main__":

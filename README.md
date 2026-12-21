@@ -85,6 +85,26 @@ due (or 19:00 the same day for a late class) instead of being lost.
 The LMS's own "batch starts tomorrow" and "your class is today" jobs are stopped after
 every migrate (`after_migrate`), so a student never gets both.
 
+### The look, the signature, and the enrolment mail
+
+Every mail is signed by the batch's first instructor (`Kari Nordmann, Solrtraining.com`),
+gives that instructor's address for questions, and calls what the student attends a
+*training*, never a batch. The mail address and name are those of the instructor's User.
+Replies still go to the address of the outgoing Email Account.
+
+The LMS puts its own mails in a card with the site's logo; a Notification cannot ask for
+that, so `mails.py` builds the same card (`doc.card_open`, `doc.card_close`) with the
+class names of Frappe's mail style sheet.
+
+The mail a student gets on enrolment is sent by the LMS. `enrolment_mail.html` replaces
+its text: it is installed as the Email Template **Delivery Enrolment** on every migrate
+(so an edit on the site is overwritten), and solrtraining.com's sync names it on each
+batch. The LMS passes only the batch's own dates, which begin with the pre-course, so
+the template asks `training_facts(name)` for the first day of class and the pre-course.
+It is not set for the whole site, because the LMS renders it as the user who enrols and
+only a Desk User may read an Email Template: a student enrolling themselves, or paying,
+would get no mail. It is in English only, whatever the batch's `language`.
+
 ### The texts, and another language
 
 The texts are the `.html` files beside each notification, one per rule and language.
