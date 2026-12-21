@@ -191,6 +191,46 @@ class PreCourse(unittest.TestCase):
         self.assertEqual([r for r in rules(out) if r[0].startswith("precourse")], [])
 
 
+class Shapes(unittest.TestCase):
+    """Pre-course, classroom days and live classes are each optional."""
+
+    def sent(self, rows, classes, **cfg):
+        """Every mail of the whole delivery, run by the hour."""
+        sent, out = set(), []
+        now = at("2027-01-20T10:00")
+        while now < at("2027-02-26T00:00"):
+            for m in reminders.due({**CFG, **cfg}, BATCH, rows, classes, [ANNA], {}, now, sent):
+                sent.add(m["key"])
+                out.append((m["rule"], f"{now:%m-%d %H}"))
+            now += dt.timedelta(hours=1)
+        return out
+
+    def test_all_three(self):
+        self.assertEqual(self.sent(ROWS, CLASSES), [
+            ("precourse_not_started", "01-27 10"), ("precourse_not_completed", "02-12 09"),
+            ("classroom_day", "02-16 16"), ("classroom_day", "02-17 16"),
+            ("live_class", "02-24 11")])
+
+    def test_no_pre_course(self):
+        self.assertEqual(self.sent(ROWS[1:], CLASSES, precourse_courses=[]), [
+            ("classroom_day", "02-16 16"), ("classroom_day", "02-17 16"),
+            ("live_class", "02-24 11")])
+
+    def test_live_classes_only(self):
+        self.assertEqual(self.sent([ROWS[0], ROWS[-1]], CLASSES, first_day="2027-02-24"), [
+            ("precourse_not_started", "01-27 10"), ("precourse_not_completed", "02-19 09"),
+            ("live_class", "02-24 11")])
+
+    def test_live_classes_with_no_chapters_have_no_timetable(self):
+        self.assertEqual(self.sent([], CLASSES, first_day="2027-02-24", precourse_courses=[]),
+                         [("live_class", "02-24 11")])
+
+    def test_classroom_only(self):
+        self.assertEqual(self.sent(ROWS[:4], []), [
+            ("precourse_not_started", "01-27 10"), ("precourse_not_completed", "02-12 09"),
+            ("classroom_day", "02-16 16"), ("classroom_day", "02-17 16")])
+
+
 class Rules(unittest.TestCase):
     def test_a_rule_that_is_off_sends_nothing(self):
         off = {**CFG, **{r: 0 for r in reminders.RULES}}
