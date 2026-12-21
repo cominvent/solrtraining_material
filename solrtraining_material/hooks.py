@@ -13,7 +13,5 @@ page_renderer = ["solrtraining_material.renderer.MaterialRenderer"]
 # They replace the LMS's own daily reminders, which are stopped after every migrate.
 after_migrate = ["solrtraining_material.reminders.stop_lms_reminders"]
 scheduler_events = {
-	"cron": {
-		"*/15 * * * *": ["solrtraining_material.reminders.run"],
-	},
+	"hourly": ["solrtraining_material.reminders.run"],
 }

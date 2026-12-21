@@ -59,12 +59,13 @@ a class moved by hand moves its reminder: classroom days from the batch timetabl
 after the first day, and not a day with a live class), live classes from `LMS Live
 Class`, students from `LMS Batch Enrollment`, progress from `LMS Enrollment`.
 
-Every 15 minutes `solrtraining_material.reminders.run` works out what is due and inserts
+Every hour `solrtraining_material.reminders.run` works out what is due and inserts
 one **Delivery Reminder Sent** per student and occasion. That insert is what sends the
 mail: a standard Notification of this app (`solrtraining_material/notification/`)
 fires on New with the rule's text. The row's `key` is unique, so nothing goes twice. A
 mail is sent only between its due time and the start of its occasion; if the job was
-down past that, it is dropped, not sent late.
+down past that, it is dropped, not sent late. The job is hourly, so a mail due at 11:30
+goes at 12:00.
 
 | Rule | Sent |
 |---|---|

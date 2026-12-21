@@ -1,6 +1,6 @@
 """Reminders and pre-course nudges for a delivery (cominvent/solrtraining-frappe#24).
 
-Every 15 minutes `run` looks at each batch that has a `Delivery Reminders` document,
+Every hour `run` looks at each batch that has a `Delivery Reminders` document,
 works out which mails are due, and inserts one `Delivery Reminder Sent` per student and
 occasion. Inserting it is what sends the mail: a standard Notification of this app
 fires on New, with the rule's own text. The document's `key` is unique, so nothing is
