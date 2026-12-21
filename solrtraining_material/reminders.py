@@ -123,7 +123,10 @@ def due(cfg: dict, batch: dict, rows: list[dict], classes: list[dict], students:
                                    tzinfo=own).astimezone(tz)
 
     live = [(c, class_start(c)) for c in classes if c.get("date") and c.get("time")]
-    live_dates = {begins.date() for _, begins in live}
+    # When each day's first live class begins
+    live_on = {}
+    for _, begins in live:
+        live_on[begins.date()] = min(begins, live_on.get(begins.date(), begins))
     # No guess when it is missing: the first row may be the pre-course.
     first_day = as_date(cfg.get("first_day"))
     # When each day of the timetable begins: its earliest row
@@ -147,9 +150,10 @@ def due(cfg: dict, batch: dict, rows: list[dict], classes: list[dict], students:
 
     if cfg.get("classroom_day") and first_day:
         # The pre-course row sits before the first day; a day with a live class is
-        # reminded by the live-class rule.
+        # reminded by the live-class rule. A row does not say whether it is in the room,
+        # and its time cannot tell: a class moved by hand leaves its row where it was.
         for day, begins in sorted(begins_on.items()):
-            if day < first_day or day in live_dates:
+            if day < first_day or day in live_on:
                 continue
             when = at(day - dt.timedelta(days=int(cfg.get("classroom_day_days_before") or 0)),
                       as_time(cfg.get("classroom_day_at"), dt.time(16, 0)))
@@ -168,9 +172,10 @@ def due(cfg: dict, batch: dict, rows: list[dict], classes: list[dict], students:
 
     courses = list(cfg.get("precourse_courses") or [])
     if courses and first_day:
-        day1 = min([begins_on.get(first_day) or
-                    at(first_day, as_time(batch.get("start_time"), DAY_START))]
-                   + [b for _, b in live if b.date() == first_day])
+        # The batch's own start time only when nothing on the day says when it begins: a
+        # live class without chapters has no timetable row.
+        day1 = min([d[first_day] for d in (begins_on, live_on) if first_day in d],
+                   default=at(first_day, as_time(batch.get("start_time"), DAY_START)))
         opens = as_date(cfg.get("precourse_start"))
 
         def pct(s, c):
