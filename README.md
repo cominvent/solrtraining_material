@@ -132,6 +132,23 @@ python3 tests/test_renderer.py     # or: pytest -q
 The tests stub the `frappe` module, so the access rules can be verified on a
 laptop and in CI without a Frappe installation.
 
+## Releasing
+
+The app is versioned with semver in `solrtraining_material/__init__.py`
+(`__version__`), the only place the version is written. To release:
+
+1. In a PR, bump `__version__` (patch for fixes, minor for new features, major for
+   changes that need a manual step on the site).
+2. Merge it. The **Release** workflow runs the tests, tags `vX.Y.Z`, creates a
+   GitHub release with generated notes, and notifies `cominvent/solrtraining-frappe`.
+3. There a PR pins `apps.json` to the new tag; merging it builds the image. After the
+   build, a second PR sets `CUSTOM_TAG` to the new image; merging that deploys.
+
+A push to `main` that does not change the version releases nothing. The
+notification needs the repository secret `FRAPPE_DISPATCH_TOKEN` (a fine-grained
+token with *Contents: read and write* on `cominvent/solrtraining-frappe`); without it,
+solrtraining-frappe's daily check picks the release up within a day.
+
 ---
 © Cominvent AS · licensed under the Apache License 2.0. Apache Solr is a trademark of the Apache Software
 Foundation; solrtraining.com is an independent training provider.

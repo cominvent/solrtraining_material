@@ -1,0 +1,20 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_call:      # the Release workflow runs these before it tags
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The tests stub frappe; werkzeug is the only real import they need.
+      - run: pip install pytest werkzeug
+      - run: python -m pytest tests -q

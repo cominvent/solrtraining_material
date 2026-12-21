@@ -1,0 +1,75 @@
+name: Release
+
+# Releasing = merging a PR that bumps __version__ in solrtraining_material/__init__.py.
+# On every push to main this checks whether that version already has a tag. If not, it
+# runs the tests, tags vX.Y.Z, creates a GitHub release, and tells solrtraining-frappe,
+# whose "Bump solrtraining_material" workflow then opens a PR pinning apps.json to the tag.
+# Nothing here builds or deploys the LMS.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # tags
+      - id: v
+        run: |
+          version="$(sed -nE 's/^__version__[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' solrtraining_material/__init__.py)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::__version__ '$version' is not X.Y.Z"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing v$version."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write         # tag + release
+    env:
+      TAG: v${{ needs.check.outputs.version }}
+    steps:
+      - name: Tag and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TAG" --generate-notes
+
+      - name: Notify solrtraining-frappe
+        env:
+          GH_TOKEN: ${{ secrets.FRAPPE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No FRAPPE_DISPATCH_TOKEN secret; solrtraining-frappe's daily check will pick up $TAG."
+            exit 0
+          fi
+          gh api repos/cominvent/solrtraining-frappe/dispatches \
+            -f event_type=solrtraining-material-release \
+            -f "client_payload[version]=$TAG"
