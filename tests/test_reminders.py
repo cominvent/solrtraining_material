@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import sys
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +23,7 @@ from solrtraining_material import reminders  # noqa: E402
 
 OSLO = ZoneInfo("Europe/Oslo")
 APP = ROOT / "solrtraining_material" / "solrtraining_material"
+MAIL_LIBS = all(find_spec(m) for m in ("babel", "jinja2"))
 
 
 def at(s: str) -> dt.datetime:
@@ -35,7 +39,9 @@ CFG = {"first_day": "2027-02-17", "precourse_courses": ["d1"],
        "precourse_not_started": 1, "precourse_not_started_days_after_enrolment": 7,
        "precourse_not_completed": 1, "precourse_not_completed_days_before_day_1": 5}
 # the pre-course row on its start date, two classroom days, and a Zoom day with chapters
-DAYS = ["2027-01-27", "2027-02-17", "2027-02-17", "2027-02-18", "2027-02-24"]
+ROWS = [{"date": d, "start_time": dt.timedelta(hours=h)} for d, h in (
+    ("2027-01-27", 9), ("2027-02-17", 13), ("2027-02-17", 9), ("2027-02-18", 9),
+    ("2027-02-24", 13))]
 CLASSES = [{"name": "LC1", "title": "Zoom 1", "date": "2027-02-24",
             "time": dt.timedelta(hours=13), "join_url": "https://zoom.us/j/1"}]
 ANNA = {"member": "anna@example.com", "member_name": "Anna",
@@ -44,7 +50,7 @@ BO = {"member": "bo@example.com", "member_name": "Bo", "enrolled": at("2027-02-1
 
 
 def due(now, students=(ANNA,), progress=None, cfg=None, sent=frozenset()):
-    return reminders.due(cfg or CFG, BATCH, DAYS, CLASSES, list(students), progress or {},
+    return reminders.due(cfg or CFG, BATCH, ROWS, CLASSES, list(students), progress or {},
                          now, sent)
 
 
@@ -58,7 +64,6 @@ class ClassroomDays(unittest.TestCase):
         out = due(at("2027-02-16T16:00"), progress={(ANNA["member"], "d1"): 100})
         self.assertEqual(rules(out), [("classroom_day", "2027-02-17", ANNA["member"])])
         self.assertEqual(out[0]["starts"], at("2027-02-17T09:00"))
-        self.assertEqual(out[0]["when_text"], "Wednesday 17 February at 09:00")
 
     def test_never_for_the_pre_course_row_nor_a_live_class_day(self):
         done = {(ANNA["member"], "d1"): 100}
@@ -76,12 +81,41 @@ class ClassroomDays(unittest.TestCase):
         self.assertEqual(due(at("2027-02-16T16:15"), progress=done, sent={key}), [])
 
 
+    def test_a_day_that_starts_later_says_so(self):
+        rows = [{"date": "2027-02-17", "start_time": "10:30:00"}]
+        out = reminders.due(CFG, BATCH, rows, [], [ANNA], {(ANNA["member"], "d1"): 100},
+                            at("2027-02-17T09:15"))
+        self.assertEqual([m["starts"] for m in out], [at("2027-02-17T10:30")])
+
+    def test_without_a_first_day_nothing_is_guessed(self):
+        # the first row is the pre-course: it must not be called a day in class
+        cfg = {**CFG, "first_day": None}
+        for when in ("2027-01-26T17:00", "2027-02-12T09:00", "2027-02-16T16:00"):
+            self.assertEqual(due(at(when), cfg=cfg), [])
+        self.assertEqual(len(due(at("2027-02-24T11:00"), cfg=cfg)), 1)
+
+
 class LiveClasses(unittest.TestCase):
+    DONE = {(ANNA["member"], "d1"): 100}
+
+    def test_a_class_moved_after_its_reminder_is_reminded_again(self):
+        sent = {due(at("2027-02-24T11:00"), progress=self.DONE)[0]["key"]}
+        moved = [{**CLASSES[0], "date": "2027-02-25"}]
+        out = reminders.due(CFG, BATCH, ROWS, moved, [ANNA], self.DONE,
+                            at("2027-02-25T11:00"), sent)
+        self.assertEqual([m["starts"] for m in out], [at("2027-02-25T13:00")])
+
+    def test_a_class_with_its_own_time_zone(self):
+        cls = [{**CLASSES[0], "timezone": "Europe/London"}]
+        out = reminders.due(CFG, BATCH, ROWS, cls, [ANNA], self.DONE, at("2027-02-24T12:00"))
+        self.assertEqual((out[0]["starts"], out[0]["timezone"]),
+                         (at("2027-02-24T14:00"), "Europe/Oslo"))
+
     def test_two_hours_before_with_the_join_link(self):
         done = {(ANNA["member"], "d1"): 100}
         self.assertEqual(due(at("2027-02-24T10:59"), progress=done), [])
         out = due(at("2027-02-24T11:00"), progress=done)
-        self.assertEqual(rules(out), [("live_class", "LC1", ANNA["member"])])
+        self.assertEqual(rules(out), [("live_class", "LC1 2027-02-24 13:00", ANNA["member"])])
         self.assertEqual(out[0]["join_url"], "https://zoom.us/j/1")
         self.assertEqual(due(at("2027-02-24T13:00"), progress=done), [])
 
@@ -96,7 +130,7 @@ class Daytime(unittest.TestCase):
                "precourse_not_started": 0, "precourse_not_completed": 0}
         runs = [at("2027-02-23T00:00") + dt.timedelta(hours=h) for h in range(48)]
         return [f"{r:%d %H}" for r in runs
-                if reminders.due(cfg, BATCH, DAYS, cls, [ANNA], {}, r)]
+                if reminders.due(cfg, BATCH, ROWS, cls, [ANNA], {}, r)]
 
     def test_the_first_run_that_sends(self):
         for time, first in (("13:00", "24 11"), ("09:00", "24 08"),   # due 07:00: waits
@@ -114,9 +148,9 @@ class Daytime(unittest.TestCase):
     def test_the_batchs_clock_decides_not_the_servers(self):
         batch = {**BATCH, "timezone": "America/New_York"}
         # 09:00 in Oslo is 03:00 in New York
-        self.assertEqual(reminders.due(CFG, batch, DAYS, CLASSES, [ANNA], {},
+        self.assertEqual(reminders.due(CFG, batch, ROWS, CLASSES, [ANNA], {},
                                        at("2027-01-28T09:00")), [])
-        self.assertTrue(reminders.due(CFG, batch, DAYS, CLASSES, [ANNA], {},
+        self.assertTrue(reminders.due(CFG, batch, ROWS, CLASSES, [ANNA], {},
                                       at("2027-01-28T15:00")))
 
     def test_a_nudge_that_falls_due_at_night_waits_for_the_morning(self):
@@ -135,6 +169,12 @@ class PreCourse(unittest.TestCase):
     def test_not_started_at_once_when_day_1_is_nearer(self):
         out = due(at("2027-02-15T10:00"), students=[BO])
         self.assertIn(("precourse_not_started", "precourse", BO["member"]), rules(out))
+
+    def test_not_started_counts_from_the_opening_of_the_pre_course(self):
+        cfg = {**CFG, "precourse_start": "2027-01-27"}      # Anna enrolled a week earlier
+        self.assertEqual(due(at("2027-01-27T10:00"), cfg=cfg), [])
+        self.assertEqual(due(at("2027-02-02T19:00"), cfg=cfg), [])
+        self.assertEqual(len(due(at("2027-02-03T09:00"), cfg=cfg)), 1)
 
     def test_a_student_who_has_started_gets_no_not_started_nudge(self):
         out = due(at("2027-01-28T10:00"), progress={(ANNA["member"], "d1"): 10})
@@ -163,38 +203,86 @@ class Rules(unittest.TestCase):
             self.assertEqual(reminders.as_time(v), dt.time(16, 0))
 
 
+def doctype(name):
+    d = json.loads((APP / f"doctype/{name}/{name}.json").read_text())
+    return d, {f["fieldname"]: f for f in d["fields"]}
+
+
 class Shipped(unittest.TestCase):
     """The doctypes and notifications this app installs on migrate."""
 
-    def test_a_notification_per_rule_reading_only_fields_the_log_has(self):
-        sent = json.loads((APP / "doctype/delivery_reminder_sent/delivery_reminder_sent.json")
-                          .read_text())
-        fields = {f["fieldname"] for f in sent["fields"]}
-        self.assertEqual(set(json.loads(json.dumps(reminders.RULES))),
-                         set(next(f for f in sent["fields"] if f["fieldname"] == "rule")
-                             ["options"].split("\n")))
-        seen = set()
-        for path in (APP / "notification").glob("*/*.json"):
-            n = json.loads(path.read_text())
+    def notifications(self):
+        for path in sorted((APP / "notification").glob("*/*.json")):
+            yield path, json.loads(path.read_text())
+
+    def test_the_doctypes_are_whole(self):
+        for name in ("delivery_reminders", "delivery_reminder_sent", "delivery_reminder_course"):
+            d, fields = doctype(name)
+            self.assertEqual(d["field_order"], [f["fieldname"] for f in d["fields"]])
+            self.assertEqual(len(fields), len(d["fields"]))
+        # rule:batch:member:occasion, each a name of up to 140 characters
+        self.assertGreaterEqual(doctype("delivery_reminder_sent")[1]["key"]["length"], 24 + 3 * 141)
+
+    def test_one_text_for_every_rule_in_every_language(self):
+        """A language can be chosen only when all its texts are here."""
+        languages = doctype("delivery_reminders")[1]["language"]["options"].split("\n")
+        self.assertEqual(languages, list(reminders.LANGUAGES))
+        self.assertEqual(doctype("delivery_reminder_sent")[1]["rule"]["options"].split("\n"),
+                         list(reminders.RULES))
+        for lang in languages:
+            for rule in reminders.RULES:
+                doc = SimpleNamespace(rule=rule, language=lang)
+                hits = [n["name"] for _, n in self.notifications()
+                        if eval(n["condition"], {"doc": doc})]
+                self.assertEqual(len(hits), 1, (rule, lang, hits))
+
+    def test_the_notifications(self):
+        source = (APP / "doctype/delivery_reminder_sent/delivery_reminder_sent.py").read_text()
+        known = set(doctype("delivery_reminder_sent")[1]) | set(re.findall(r"def (\w+)\(self", source))
+        for path, n in self.notifications():
             self.assertEqual((n["document_type"], n["event"], n["is_standard"]),
                              ("Delivery Reminder Sent", "New", 1))
             # Frappe 16 checks `condition` only when condition_type says Python; left
             # out, every notification fired for every rule (seen on a local site).
             self.assertEqual(n["condition_type"], "Python")
+            # Not Markdown: Frappe converts that before it runs Jinja, so two field
+            # names with an underscore on one line become emphasis and the mail fails.
+            self.assertEqual(n["message_type"], "HTML")
             self.assertEqual(n["recipients"], [{"receiver_by_document_field": "member"}])
-            seen.add(n["condition"].split('"')[1])
-            text = n["subject"] + path.with_suffix(".md").read_text()
-            import re
-            used = set(re.findall(r"doc\.(\w+)", text))
-            self.assertLessEqual(used, fields, path.name)
-            self.assertEqual(path.with_suffix(".md").read_text(), n["message"])
-        self.assertEqual(seen, set(reminders.RULES))
+            text = path.with_suffix(".html").read_text()
+            self.assertEqual(text, n["message"])
+            self.assertLessEqual(set(re.findall(r"doc\.(\w+)", n["subject"] + text)), known, path.name)
 
-    def test_the_job_fills_every_field_the_mails_use(self):
+    def test_the_job_fills_only_fields_the_log_has(self):
         out = due(at("2027-02-24T11:00"), progress={(ANNA["member"], "d1"): 100})[0]
-        for f in ("member", "member_name", "occasion_title", "when_text", "day_text",
-                  "weekday_text", "join_url", "key", "rule", "starts"):
-            self.assertIn(f, out)
+        self.assertLessEqual(set(out), set(doctype("delivery_reminder_sent")[1]))
+        self.assertEqual(out["language"], "en")
+
+    @unittest.skipUnless(MAIL_LIBS, "needs babel and jinja2, which Frappe has")
+    def test_the_mails_as_frappe_renders_them(self):
+        """The texts through Jinja, the dates through Babel."""
+        from jinja2 import DebugUndefined
+        from jinja2.sandbox import SandboxedEnvironment
+        env = SandboxedEnvironment(undefined=DebugUndefined)
+        starts = dt.datetime(2027, 2, 24, 13, 0)
+        doc = {"member_name": "Anna <b>", "batch_title": "Search & Solr", "class_title": "Q & A",
+               "timezone": "Europe/Oslo", "link": "https://lms/b", "join_url": "https://zoom/1",
+               "day_text": reminders.day_text(starts, "en"),
+               "weekday_text": reminders.weekday_text(starts, "en"),
+               "time_text": reminders.time_text(starts, "en")}
+        for path, n in self.notifications():
+            html = env.from_string(path.with_suffix(".html").read_text()).render(doc=doc)
+            subject = env.from_string(n["subject"]).render(doc=doc)
+            for text in (html, subject):
+                self.assertNotRegex(text, r"\{\{|\}\}|\{%|\*\*", path.name)
+            self.assertIn("Anna &lt;b&gt;", html)
+            self.assertIn("Search &amp; Solr", html)
+            self.assertIn('<a href="https://lms/b">', html)
+            if "Live Class" in n["name"]:
+                self.assertIn("starts on Wednesday 24 February at 13:00 (Europe/Oslo)", html)
+                self.assertIn('<a href="https://zoom/1">', html)
+                none = env.from_string(n["message"]).render(doc={**doc, "join_url": None})
+                self.assertNotIn("Join the online session", none)
 
 
 if __name__ == "__main__":

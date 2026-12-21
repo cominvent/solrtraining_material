@@ -9,6 +9,7 @@
   "batch",
   "delivery",
   "first_day",
+  "language",
   "precourse_section",
   "precourse_start",
   "precourse_done_by",
@@ -45,11 +46,20 @@
    "read_only": 1
   },
   {
-   "description": "The first day of class. The batch may start earlier, with the pre-course.",
+   "description": "The first day of class. The batch may start earlier, with the pre-course. Without it only live classes are reminded.",
    "fieldname": "first_day",
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "First day of class"
+  },
+  {
+   "default": "en",
+   "description": "The language of the mails. A language is offered here once the app has its texts.",
+   "fieldname": "language",
+   "fieldtype": "Select",
+   "label": "Language",
+   "options": "en",
+   "reqd": 1
   },
   {
    "fieldname": "precourse_section",
@@ -59,12 +69,14 @@
   {
    "fieldname": "precourse_start",
    "fieldtype": "Date",
-   "label": "Start from"
+   "label": "Start from",
+   "description": "The days after enrolment are counted from here for a student enrolled earlier."
   },
   {
    "fieldname": "precourse_done_by",
    "fieldtype": "Date",
-   "label": "Done by"
+   "label": "Done by",
+   "description": "For information: no reminder uses it."
   },
   {
    "fieldname": "precourse_courses",
@@ -87,13 +99,15 @@
    "depends_on": "classroom_day",
    "fieldname": "classroom_day_days_before",
    "fieldtype": "Int",
-   "label": "Days before"
+   "label": "Days before",
+   "non_negative": 1
   },
   {
    "depends_on": "classroom_day",
    "fieldname": "classroom_day_at",
    "fieldtype": "Time",
-   "label": "At"
+   "label": "At",
+   "mandatory_depends_on": "classroom_day"
   },
   {
    "fieldname": "live_section",
@@ -110,7 +124,8 @@
    "depends_on": "live_class",
    "fieldname": "live_class_hours_before",
    "fieldtype": "Int",
-   "label": "Hours before"
+   "label": "Hours before",
+   "non_negative": 1
   },
   {
    "fieldname": "nudge_section",
@@ -128,7 +143,8 @@
    "description": "At once, if the first day of class is nearer than this.",
    "fieldname": "precourse_not_started_days_after_enrolment",
    "fieldtype": "Int",
-   "label": "Days after enrolment"
+   "label": "Days after enrolment",
+   "non_negative": 1
   },
   {
    "default": "0",
@@ -140,11 +156,12 @@
    "depends_on": "precourse_not_completed",
    "fieldname": "precourse_not_completed_days_before_day_1",
    "fieldtype": "Int",
-   "label": "Days before the first day of class"
+   "label": "Days before the first day of class",
+   "non_negative": 1
   }
  ],
  "links": [],
- "modified": "2026-12-21 00:00:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solrtraining Material",
  "name": "Delivery Reminders",

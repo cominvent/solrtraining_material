@@ -1,7 +1,7 @@
 {
  "attach_print": 0,
  "channel": "Email",
- "condition": "doc.rule == \"live_class\"",
+ "condition": "doc.rule == \"live_class\" and doc.language == \"en\"",
  "condition_type": "Python",
  "creation": "2026-12-21 00:00:00.000000",
  "docstatus": 0,
@@ -10,9 +10,9 @@
  "enabled": 1,
  "event": "New",
  "is_standard": 1,
- "message": "Hi {{ doc.member_name }},\n\nThe live class **{{ doc.occasion_title }}** of {{ doc.batch_title }} starts on {{ doc.when_text }}.\n{% if doc.join_url %}\n[Join the online session]({{ doc.join_url }})\n{% endif %}\nThe plan and the join link are also on the batch page:\n[Open the batch]({{ doc.link }})\n\nSolr Training\n",
- "message_type": "Markdown",
- "modified": "2026-12-21 06:00:00.000000",
+ "message": "<p>Hi {{ doc.member_name | e }},</p>\n<p>The live class <strong>{{ doc.class_title | e }}</strong> of {{ doc.batch_title | e }} starts on {{ doc.day_text }} at {{ doc.time_text }} ({{ doc.timezone }}).</p>\n{% if doc.join_url %}<p><a href=\"{{ doc.join_url }}\">Join the online session</a></p>{% endif %}\n<p>The plan and the join link are also on the batch page:<br>\n<a href=\"{{ doc.link }}\">Open the batch</a></p>\n<p>Solr Training</p>\n",
+ "message_type": "HTML",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solrtraining Material",
  "name": "Delivery Reminder Live Class",
@@ -23,5 +23,5 @@
   }
  ],
  "send_system_notification": 0,
- "subject": "Soon: {{ doc.occasion_title }}"
+ "subject": "Soon: {{ doc.class_title }}"
 }

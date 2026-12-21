@@ -2,35 +2,25 @@
  "actions": [],
  "autoname": "hash",
  "creation": "2026-12-21 00:00:00.000000",
- "description": "One reminder or nudge sent to one student. Inserting it is what sends the mail: a standard Notification of this app fires on New, with the rule's text. Its key makes sure nothing is sent twice.",
+ "description": "One reminder or nudge to one student. Inserting it is what sends the mail: a standard Notification of this app fires on New, with the text of the rule in the row's language. The row holds facts only; the wording is in the Notifications. Its key makes sure nothing is sent twice.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "key",
   "rule",
   "batch",
   "batch_title",
   "member",
   "member_name",
+  "language",
   "occasion",
-  "occasion_title",
+  "class_title",
   "starts",
-  "when_text",
-  "day_text",
-  "weekday_text",
+  "timezone",
   "link",
-  "join_url"
+  "join_url",
+  "key"
  ],
  "fields": [
-  {
-   "fieldname": "key",
-   "fieldtype": "Data",
-   "label": "Key",
-   "read_only": 1,
-   "reqd": 1,
-   "unique": 1,
-   "description": "rule:batch:member:occasion"
-  },
   {
    "fieldname": "rule",
    "fieldtype": "Select",
@@ -73,16 +63,25 @@
    "read_only": 1
   },
   {
+   "fieldname": "language",
+   "fieldtype": "Data",
+   "label": "Language",
+   "read_only": 1,
+   "reqd": 1,
+   "description": "Which texts the mail uses, and how its dates are written."
+  },
+  {
    "fieldname": "occasion",
    "fieldtype": "Data",
    "label": "Occasion",
    "read_only": 1,
-   "description": "The classroom day, the live class, or the pre-course."
+   "description": "The classroom day, the live class with its time, or the pre-course.",
+   "length": 200
   },
   {
-   "fieldname": "occasion_title",
+   "fieldname": "class_title",
    "fieldtype": "Data",
-   "label": "Occasion title",
+   "label": "Live class",
    "read_only": 1
   },
   {
@@ -90,25 +89,13 @@
    "fieldtype": "Datetime",
    "label": "Starts",
    "read_only": 1,
-   "description": "When the occasion starts, in the batch's time zone."
+   "description": "When the occasion starts, on the clock of the time zone below.",
+   "in_list_view": 1
   },
   {
-   "fieldname": "when_text",
+   "fieldname": "timezone",
    "fieldtype": "Data",
-   "label": "When, in words",
-   "read_only": 1,
-   "description": "e.g. Monday 21 December at 09:00"
-  },
-  {
-   "fieldname": "day_text",
-   "fieldtype": "Data",
-   "label": "Day, in words",
-   "read_only": 1
-  },
-  {
-   "fieldname": "weekday_text",
-   "fieldtype": "Data",
-   "label": "Weekday",
+   "label": "Time zone",
    "read_only": 1
   },
   {
@@ -123,11 +110,21 @@
    "fieldtype": "Small Text",
    "label": "Join link",
    "read_only": 1
+  },
+  {
+   "fieldname": "key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1,
+   "description": "rule:batch:member:occasion",
+   "length": 500
   }
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-21 00:00:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solrtraining Material",
  "name": "Delivery Reminder Sent",
@@ -147,5 +144,5 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "title_field": "occasion_title"
+ "title_field": "member_name"
 }
