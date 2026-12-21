@@ -31,6 +31,7 @@ It holds no course content. Related repositories:
 | `solrtraining_material/renderer.py` | Routing, access rules, path safety, X-Accel-Redirect |
 | `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
 | `solrtraining_material/lms_patches.py` | Temporary fixes to Frappe LMS, wired in `hooks.py`; each says its issue and when to remove it |
+| `solrtraining_material/mails.py`, `enrolment_mail.html` | What the student mails share: the logo card, the instructor's signature, and the enrolment mail installed as an Email Template on every migrate |
 | `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log) |
 | `solrtraining_material/solrtraining_material/notification/` | One standard Notification per rule and language: `.json` plus its `.html` text |
 | `tests/` | Offline tests with a stubbed `frappe` module |
