@@ -1,0 +1,121 @@
+# AGENTS.md
+
+Guidance for AI agents working in this repository. What the app does for its users
+is in [`README.md`](README.md); this file is how to change it safely.
+
+## What this repo is
+
+`solrtraining_material` is a small Frappe app installed on **lms.solrtraining.com**
+(Frappe LMS, Frappe 16). It does two things:
+
+- **the material doorman** (`renderer.py`): serves decks, lab pages and lab bundles at
+  `/material/…` only to staff and to students enrolled in the owning course;
+- **delivery reminders** (`reminders.py`, the doctypes and notifications): hourly mails
+  before classroom days and live classes, and pre-course nudges.
+
+It holds no course content. Related repositories:
+
+| Repo | Owns |
+|---|---|
+| `cominvent/solrtraining-frappe` | The LMS image (`apps.json` pins this app to a release tag) and its deployment. Read its `AGENTS.md` before touching anything there |
+| `cominvent/solrtraining.com` | Course content, and `sync.py`, which uploads the material files and writes `material.json` and the Delivery Reminders documents |
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `solrtraining_material/__init__.py` | `__version__`, the only place the version is written |
+| `solrtraining_material/hooks.py` | `page_renderer`, the hourly job, `after_install`/`after_migrate` |
+| `solrtraining_material/renderer.py` | Routing, access rules, path safety, X-Accel-Redirect |
+| `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
+| `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log) |
+| `solrtraining_material/solrtraining_material/notification/` | One standard Notification per rule and language: `.json` plus its `.html` text |
+| `tests/` | Offline tests with a stubbed `frappe` module |
+| `.github/workflows/` | `test.yml` on every PR; `release.yml` on every push to `main` |
+
+## Rules
+
+- **Access fails closed.** A chapter missing from `material.json` is staff-only, and a
+  path that resolves outside the material root is refused. Any change to `renderer.py`
+  keeps both, with a test for what it adds.
+- **Keep `due()` free of Frappe** so reminder logic stays testable offline. Put LMS reads
+  in `send_for()`.
+- **A reminder is never sent twice or late.** The log row's `key` is unique, and a mail
+  whose occasion has started is dropped. Keep both when changing the rules.
+- **No runtime dependencies.** The app uses what the bench ships (frappe, werkzeug,
+  babel). In `pyproject.toml`, only `version` may be `dynamic`; a dynamic
+  `dependencies` breaks `bench init`.
+- **Doctype or Notification JSON changed → bump its `modified`.** Otherwise `bench migrate`
+  keeps the old definition on the site.
+- Work on a branch and open a PR. Do not push to `main` or merge: merging can release
+  (below), and that is Jan's call.
+
+## Tests
+
+```sh
+pip install pytest werkzeug babel jinja2
+python3 -m pytest tests -q
+```
+
+CI runs the same on every PR. Without babel and jinja2 the test that renders the mails
+as Frappe would is skipped.
+There is no local Frappe site; a change that needs a real bench (doctype changes,
+migrations) can only be tried on Jan's machine or after deploy, so say so in the PR.
+
+## Changing a mail text
+
+1. Edit the `.html` beside the Notification.
+2. Copy the same text into `message` in its `.json`; a test compares the two.
+3. Bump `modified` in the `.json`.
+
+The texts are HTML, not Markdown: Frappe converts Markdown before it runs Jinja, and two
+field names with an underscore on one line become emphasis and break the template. The
+log row carries facts only; `doc.day_text`, `doc.weekday_text` and `doc.time_text` format
+its date in its language.
+
+## Adding a language
+
+Frappe 16 renders a Notification in the one text it has, so each language is its own set
+of Notifications, chosen by the batch's `language` (copied to each log row). For
+Norwegian, for instance:
+
+1. Add `nb` with its day pattern (`EEEE d. MMMM`) to `LANGUAGES` in `reminders.py`, and
+   to the options of `language` in `delivery_reminders.json` (bump `modified`).
+2. Copy the four notification folders under new names, with `doc.language == "nb"` in the
+   condition, and translate subject and text.
+
+A test fails unless every language has exactly one text for every rule. To go by each
+student's language instead of the batch's, set `language` per student in `due()`.
+
+## Releasing and rolling out
+
+The version is semver in `__version__`. Bump it in the PR that should ship:
+
+| Bump | When |
+|---|---|
+| patch | A fix, a text change |
+| minor | A new feature, rule, doctype field or language |
+| major | A change that needs a manual step on the site |
+
+Merging to `main` with a version that has no tag yet makes the **Release** workflow
+run the tests, tag `vX.Y.Z`, create a GitHub release with generated notes, and send a
+`repository_dispatch` to `cominvent/solrtraining-frappe` (secret `FRAPPE_DISPATCH_TOKEN`,
+a fine-grained token with *Contents: read and write* there; without it that repo's daily
+check finds the release within a day). A merge that does not change the version
+releases nothing. Never tag or create a release by hand.
+
+In solrtraining-frappe two PRs follow, both Jan's to merge:
+
+1. **Build solrtraining_material vX.Y.Z** pins `apps.json`. Merging builds the image.
+2. **Run image version-16-N** sets `CUSTOM_TAG`. Merging deploys and runs `bench migrate`.
+
+So a merged release is not live until both are merged. Before saying a change is
+live, check with solrtraining-frappe's `lms-health` skill.
+
+## Production
+
+The app runs only on the production LMS; there is no staging. Only Jan's machine can
+reach the droplet; how to run bench commands there is in solrtraining-frappe's
+`lms-ops` skill. `solrtraining_material.reminders.send_for` sends whatever is due for a
+batch right away, to real students, so never run it to "test" on production; test
+reminder logic through `due()` instead.
