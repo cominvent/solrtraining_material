@@ -15,6 +15,8 @@ their offsets come from `Delivery Reminders`, which solrtraining.com's `sync.py
 A mail is only sent inside its window: from the moment it is due until the occasion
 starts. A reminder whose occasion has begun, because the job was down or the batch was
 made late, is dropped rather than sent late.
+
+Mails go out in the daytime only, on the batch's clock (see `daytime`).
 """
 from __future__ import annotations
 
@@ -24,6 +26,26 @@ from zoneinfo import ZoneInfo
 RULES = ("classroom_day", "live_class", "precourse_not_started", "precourse_not_completed")
 NUDGE_AT = dt.time(9, 0)        # the not-completed nudge has a day, not a time
 DAY_START = dt.time(9, 0)       # when a classroom day starts, if the batch has no time
+
+# Mails go out from 08:00 until 20:00 in the batch's time zone. The job is hourly, so
+# what is due after 19:00 has no run left that day.
+SEND_FROM, SEND_LAST, SEND_UNTIL = dt.time(8, 0), dt.time(19, 0), dt.time(20, 0)
+
+
+def daytime(when: dt.datetime, starts: dt.datetime) -> dt.datetime:
+    """When to send a mail that falls due at `when`, for something at `starts`.
+
+    One that falls due outside daytime waits for the morning. If the morning leaves less
+    than an hour before the start (an early or a late class), it goes the evening before
+    it was due instead, so that it is never lost."""
+    if SEND_FROM <= when.time() <= SEND_LAST:
+        return when
+    late = when.time() > SEND_LAST
+    day = dt.timedelta(days=1)
+    morning = dt.datetime.combine(when.date() + day * late, SEND_FROM, tzinfo=when.tzinfo)
+    if morning + dt.timedelta(hours=1) <= starts:
+        return morning
+    return dt.datetime.combine(when.date() - day * (not late), SEND_LAST, tzinfo=when.tzinfo)
 
 
 def as_time(v, default: dt.time | None = None) -> dt.time | None:
@@ -64,6 +86,8 @@ def due(cfg: dict, batch: dict, days: list, classes: list[dict], students: list[
     """
     tz = ZoneInfo(batch.get("timezone") or "Europe/Oslo")
     now = now.astimezone(tz)
+    if not SEND_FROM <= now.time() < SEND_UNTIL:
+        return []
 
     def at(day: dt.date, t: dt.time) -> dt.datetime:
         return dt.datetime.combine(day, t, tzinfo=tz)
@@ -95,7 +119,7 @@ def due(cfg: dict, batch: dict, days: list, classes: list[dict], students: list[
             begins = at(day, starts_day)
             when = at(day - dt.timedelta(days=int(cfg.get("classroom_day_days_before") or 0)),
                       as_time(cfg.get("classroom_day_at"), dt.time(16, 0)))
-            if when <= now < begins:
+            if daytime(when, begins) <= now < begins:
                 for s in students:
                     add("classroom_day", s, day.isoformat(),
                         f"{batch.get('title') or batch['name']}, {day:%A} {day.day} {day:%B}",
@@ -105,7 +129,7 @@ def due(cfg: dict, batch: dict, days: list, classes: list[dict], students: list[
         for c in classes:
             begins = at(as_date(c["date"]), as_time(c["time"]))
             when = begins - dt.timedelta(hours=int(cfg.get("live_class_hours_before") or 0))
-            if when <= now < begins:
+            if daytime(when, begins) <= now < begins:
                 for s in students:
                     add("live_class", s, c["name"], c.get("title") or "Live class", begins,
                         c.get("join_url"))
@@ -124,13 +148,13 @@ def due(cfg: dict, batch: dict, days: list, classes: list[dict], students: list[
                 when = enrolled + dt.timedelta(days=n)
                 if when >= day1:            # too close to day 1 to wait: at once
                     when = enrolled
-                if when <= now < day1 and all(pct(s, c) <= 0 for c in courses):
+                if daytime(when, day1) <= now < day1 and all(pct(s, c) <= 0 for c in courses):
                     add("precourse_not_started", s, "precourse", "Before the course", day1)
 
         if cfg.get("precourse_not_completed"):
             n = int(cfg.get("precourse_not_completed_days_before_day_1") or 0)
             when = at(first_day - dt.timedelta(days=n), NUDGE_AT)
-            if when <= now < day1:
+            if daytime(when, day1) <= now < day1:
                 for s in students:
                     if not all(pct(s, c) >= 100 for c in courses):
                         add("precourse_not_completed", s, "precourse", "Before the course",

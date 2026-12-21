@@ -67,6 +67,11 @@ mail is sent only between its due time and the start of its occasion; if the job
 down past that, it is dropped, not sent late. The job is hourly, so a mail due at 11:30
 goes at 12:00.
 
+Mails go out **from 08:00 until 20:00 in the batch's time zone** (constants in
+`reminders.py`). One that falls due outside that waits for the morning. If the morning
+leaves less than an hour before the start, it goes at 19:00 the evening before it was
+due (or 19:00 the same day for a late class) instead of being lost.
+
 | Rule | Sent |
 |---|---|
 | `classroom_day` | `days_before` days before each classroom day, at `at` |

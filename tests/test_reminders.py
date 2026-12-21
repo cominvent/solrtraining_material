@@ -86,6 +86,46 @@ class LiveClasses(unittest.TestCase):
         self.assertEqual(due(at("2027-02-24T13:00"), progress=done), [])
 
 
+class Daytime(unittest.TestCase):
+    """Mails go out from 08:00 until 20:00 on the batch's clock."""
+
+    def sends(self, time, hours=2):
+        """The hourly runs that would send a class's reminder, as 'day hour'."""
+        cls = [{**CLASSES[0], "time": time}]
+        cfg = {**CFG, "live_class_hours_before": hours, "classroom_day": 0,
+               "precourse_not_started": 0, "precourse_not_completed": 0}
+        runs = [at("2027-02-23T00:00") + dt.timedelta(hours=h) for h in range(48)]
+        return [f"{r:%d %H}" for r in runs
+                if reminders.due(cfg, BATCH, DAYS, cls, [ANNA], {}, r)]
+
+    def test_the_first_run_that_sends(self):
+        for time, first in (("13:00", "24 11"), ("09:00", "24 08"),   # due 07:00: waits
+                            ("08:00", "23 19"), ("08:30", "23 19"),   # too early to wait
+                            ("21:30", "24 19"), ("22:00", "24 19")):  # no run after 19:00
+            self.assertEqual(self.sends(time)[0], first, time)
+
+    def test_never_at_night(self):
+        for time in ("06:00", "08:00", "13:00", "23:00"):
+            for hours in (1, 2, 12, 24):
+                sends = self.sends(time, hours)
+                self.assertTrue(sends, (time, hours))
+                self.assertTrue(all(8 <= int(s[-2:]) < 20 for s in sends), sends)
+
+    def test_the_batchs_clock_decides_not_the_servers(self):
+        batch = {**BATCH, "timezone": "America/New_York"}
+        # 09:00 in Oslo is 03:00 in New York
+        self.assertEqual(reminders.due(CFG, batch, DAYS, CLASSES, [ANNA], {},
+                                       at("2027-01-28T09:00")), [])
+        self.assertTrue(reminders.due(CFG, batch, DAYS, CLASSES, [ANNA], {},
+                                      at("2027-01-28T15:00")))
+
+    def test_a_nudge_that_falls_due_at_night_waits_for_the_morning(self):
+        late = {**ANNA, "enrolled": at("2027-01-20T23:30")}
+        self.assertEqual(due(at("2027-01-27T23:45"), students=[late]), [])
+        self.assertEqual(due(at("2027-01-28T07:59"), students=[late]), [])
+        self.assertEqual(len(due(at("2027-01-28T08:00"), students=[late])), 1)
+
+
 class PreCourse(unittest.TestCase):
     def test_not_started_seven_days_after_enrolment(self):
         self.assertEqual(rules(due(at("2027-01-27T09:59"))), [])
