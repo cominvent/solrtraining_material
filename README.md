@@ -85,28 +85,12 @@ due (or 19:00 the same day for a late class) instead of being lost.
 The LMS's own "batch starts tomorrow" and "your class is today" jobs are stopped after
 every migrate (`after_migrate`), so a student never gets both.
 
-### The texts, and another language
+### Texts and languages
 
-The texts are the `.html` files beside each notification, one per rule and language.
-Change the file, copy it into `message` in the `.json` (a test compares them) and bump
-`modified` there, or the next migrate keeps the old text. They are HTML because Frappe
-converts Markdown *before* it runs Jinja, and two field names with an underscore on one
-line then become emphasis and break the template.
-
-Frappe 16 does not translate a Notification to the recipient's language: it renders the
-one text there is. So the language is a field, `language`, on Delivery Reminders (one per
-batch, English by default), copied to each Delivery Reminder Sent, and each Notification's
-condition names its rule and its language. The log row holds no wording, only facts;
-`doc.day_text`, `doc.weekday_text` and `doc.time_text` write its date in its language. To
-add one, Norwegian for instance:
-
-1. Add `nb` with its day pattern (`EEEE d. MMMM`) to `LANGUAGES` in `reminders.py`, and to
-   the options of `language` in `delivery_reminders.json`.
-2. Copy the four notification folders under new names, with
-   `doc.language == "nb"` in the condition, and translate subject and text.
-
-A test fails unless every language has exactly one text for every rule. To go by each
-student's own language instead, set `language` per student in `due()`.
+Each rule's mail text is an `.html` file beside its Notification in
+`solrtraining_material/notification/`, one per rule and language. English is the only
+language today; a batch's `language` field on Delivery Reminders picks the text.
+How to change a text or add a language is in [`AGENTS.md`](AGENTS.md).
 
 ## Install
 
@@ -125,11 +109,19 @@ everyone in that batch can open that chapter's material immediately, no per-stud
 ## Tests
 
 ```sh
-python3 tests/test_renderer.py     # or: pytest -q
+pip install pytest werkzeug babel jinja2
+python3 -m pytest tests -q
 ```
 
 The tests stub the `frappe` module, so the access rules can be verified on a
 laptop and in CI without a Frappe installation.
+
+## Releasing
+
+The version is `__version__` in `solrtraining_material/__init__.py` (semver). Merging a
+PR that bumps it releases `vX.Y.Z`, and cominvent/solrtraining-frappe then gets a PR
+that builds an LMS image with it and, after the build, one that deploys that image.
+Details are in [`AGENTS.md`](AGENTS.md).
 
 ---
 © Cominvent AS · licensed under the Apache License 2.0. Apache Solr is a trademark of the Apache Software

@@ -1,6 +1,8 @@
 [project]
 name = "solrtraining_material"
-version = "0.1.0"
+# The version lives in solrtraining_material/__init__.py (__version__) only; flit reads it
+# from there. Bumping it on main is what releases a new version (see README, Releasing).
+dynamic = ["version"]
 description = "Serve solrtraining.com course material behind Frappe LMS access control"
 authors = [{ name = "Cominvent AS", email = "jh@cominvent.com" }]
 requires-python = ">=3.10"

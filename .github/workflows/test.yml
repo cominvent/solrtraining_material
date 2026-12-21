@@ -1,0 +1,21 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_call:      # the Release workflow runs these before it tags
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The tests stub frappe. babel and jinja2 (both in Frappe) let the test that
+      # renders the mails run instead of skipping.
+      - run: pip install pytest werkzeug babel jinja2
+      - run: python -m pytest tests -q
