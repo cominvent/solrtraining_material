@@ -71,6 +71,13 @@ class ClassroomDays(unittest.TestCase):
         self.assertEqual([r for r in rules(due(at("2027-02-23T17:00"), progress=done))
                           if r[0] == "classroom_day"], [])
 
+    def test_a_live_class_moved_by_hand_does_not_make_its_day_a_classroom_day(self):
+        # Its timetable row stays at 13:00 when the class moves to 15:00.
+        moved = {**CLASSES[0], "time": dt.timedelta(hours=15)}
+        out = reminders.due(CFG, BATCH, ROWS, [moved], [ANNA],
+                            {(ANNA["member"], "d1"): 100}, at("2027-02-23T17:00"))
+        self.assertEqual(rules(out), [])
+
     def test_not_once_the_day_has_begun(self):
         done = {(ANNA["member"], "d1"): 100}
         self.assertEqual(rules(due(at("2027-02-17T09:00"), progress=done)), [])
@@ -185,6 +192,15 @@ class PreCourse(unittest.TestCase):
                   progress={(ANNA["member"], "d1"): 100, (BO["member"], "d1"): 40})
         self.assertEqual([r for r in rules(out) if r[0] == "precourse_not_completed"],
                          [("precourse_not_completed", "precourse", BO["member"])])
+
+    def test_nudged_until_a_live_class_without_chapters_begins(self):
+        # It has no timetable row, and the batch's own start time (09:00) is not day 1's.
+        def on(now):
+            return [r[0] for r in rules(reminders.due({**CFG, "first_day": "2027-02-24"},
+                    BATCH, [ROWS[0]], CLASSES, [ANNA], {}, at(now)))]
+        self.assertEqual(on("2027-02-24T10:00"),
+                         ["precourse_not_completed", "precourse_not_started"])
+        self.assertEqual([r for r in on("2027-02-24T13:00")], [])
 
     def test_nothing_after_day_1_has_begun(self):
         out = due(at("2027-02-17T09:00"))

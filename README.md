@@ -56,9 +56,8 @@ solrtraining.com's `sync.py --delivery` writes one **Delivery Reminders** docume
 `LMS Batch`, from the delivery file: which rules are on, their offsets, the pre-course
 courses and dates, and the first day of class. Everything else is read from the LMS, so
 a class moved by hand moves its reminder: classroom days from the batch timetable (on or
-after the first day, and not a day with a live class; without a first day, none), live
-classes from `LMS Live
-Class`, students from `LMS Batch Enrollment`, progress from `LMS Enrollment`.
+after the first day, and not a day with a live class, even if part of that day is taught
+in the room; without a first day, none), live classes from `LMS Live Class`, students from `LMS Batch Enrollment`, progress from `LMS Enrollment`.
 
 Every hour `solrtraining_material.reminders.run` works out what is due and inserts
 one **Delivery Reminder Sent** per student and occasion. That insert is what sends the
