@@ -1,6 +1,9 @@
+{{ doc.card_open }}
 <p>Hi {{ doc.member_name | e }},</p>
 <p>The live class <strong>{{ doc.class_title | e }}</strong> of {{ doc.batch_title | e }} starts on {{ doc.day_text }} at {{ doc.time_text }} ({{ doc.timezone }}).</p>
 {% if doc.join_url %}<p><a href="{{ doc.join_url }}">Join the online session</a></p>{% endif %}
-<p>The plan and the join link are also on the batch page:<br>
-<a href="{{ doc.link }}">Open the batch</a></p>
-<p>Solr Training</p>
+<p>The plan and the join link are also on the training page:<br>
+<a href="{{ doc.link }}">Open the training page</a></p>
+{% if doc.instructor_email %}<p>Questions? Write to <a href="mailto:{{ doc.instructor_email | e }}">{{ doc.instructor_email | e }}</a>.</p>
+{% endif %}<p>{% if doc.instructor_name %}{{ doc.instructor_name | e }}, {% endif %}Solrtraining.com</p>
+{{ doc.card_close }}
