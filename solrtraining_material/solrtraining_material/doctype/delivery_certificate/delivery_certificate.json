@@ -1,0 +1,112 @@
+{
+ "actions": [],
+ "autoname": "field:batch",
+ "creation": "2026-12-22 00:00:00.000000",
+ "description": "The certificate of training of one delivery: one document per LMS Batch, written by solrtraining.com's sync.py --delivery from the delivery file. solrtraining_material.certificates issues an LMS Certificate to each student of the batch who passes the exam, and the certificate's Print Format reads what the training was from here.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "delivery",
+  "enabled",
+  "exam",
+  "template",
+  "text_section",
+  "training",
+  "scope",
+  "modules"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The delivery file this was written from (deliveries/<name>.yaml).",
+   "fieldname": "delivery",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Delivery",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "description": "Off: nobody is issued a certificate. Certificates already issued stay.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Issue certificates"
+  },
+  {
+   "description": "A student of the batch who passes this quiz gets the certificate.",
+   "fieldname": "exam",
+   "fieldtype": "Link",
+   "label": "Exam",
+   "options": "LMS Quiz",
+   "reqd": 1
+  },
+  {
+   "description": "The Print Format the certificate is drawn with.",
+   "fieldname": "template",
+   "fieldtype": "Link",
+   "label": "Template",
+   "options": "Print Format",
+   "reqd": 1
+  },
+  {
+   "fieldname": "text_section",
+   "fieldtype": "Section Break",
+   "label": "What the certificate says"
+  },
+  {
+   "description": "The training's name as printed. Empty: the batch's title.",
+   "fieldname": "training",
+   "fieldtype": "Data",
+   "label": "Training"
+  },
+  {
+   "description": "Days and hours, in words.",
+   "fieldname": "scope",
+   "fieldtype": "Data",
+   "label": "Scope"
+  },
+  {
+   "description": "The modules taught, one on each line.",
+   "fieldname": "modules",
+   "fieldtype": "Small Text",
+   "label": "Modules"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Solrtraining Material",
+ "name": "Delivery Certificate",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

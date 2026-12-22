@@ -6,12 +6,14 @@ is in [`README.md`](README.md); this file is how to change it safely.
 ## What this repo is
 
 `solrtraining_material` is a small Frappe app installed on **lms.solrtraining.com**
-(Frappe LMS, Frappe 16). It does three things, and carries temporary LMS fixes:
+(Frappe LMS, Frappe 16). It does four things, and carries temporary LMS fixes:
 
 - **the material doorman** (`renderer.py`): serves decks, lab pages and lab bundles at
   `/material/…` only to staff and to students enrolled in the owning course;
 - **delivery reminders** (`reminders.py`, the doctypes and notifications): hourly mails
   before classroom days and live classes, and pre-course nudges;
+- **certificates of training** (`certificates.py`, the Delivery Certificate doctype): an
+  `LMS Certificate` for each student of a batch who passes the batch's exam;
 - **discussion mails** (`discussions.py`): a mail to a batch's instructors for each post
   in its discussion.
 - **temporary patches to Frappe LMS** (`lms_patches.py`): small fixes carried only until
@@ -22,7 +24,7 @@ It holds no course content. Related repositories:
 | Repo | Owns |
 |---|---|
 | `cominvent/solrtraining-frappe` | The LMS image (`apps.json` pins this app to a release tag) and its deployment. Read its `AGENTS.md` before touching anything there |
-| `cominvent/solrtraining.com` | Course content, and `sync.py`, which uploads the material files and writes `material.json` and the Delivery Reminders documents |
+| `cominvent/solrtraining.com` | Course content, and `sync.py`, which uploads the material files and writes `material.json`, the Delivery Reminders and Delivery Certificate documents, and the certificate's Print Format |
 
 ## Layout
 
@@ -32,10 +34,11 @@ It holds no course content. Related repositories:
 | `solrtraining_material/hooks.py` | `page_renderer`, the hourly job, `after_install`/`after_migrate`, `doc_events` |
 | `solrtraining_material/renderer.py` | Routing, access rules, path safety, X-Accel-Redirect |
 | `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
+| `solrtraining_material/certificates.py`, `certificate_mail.html` | `due()` (pure, no Frappe) decides who gets a certificate; `on_submission` queues, `run()`/`issue()` read the LMS and insert; the mail the LMS sends with it |
 | `solrtraining_material/discussions.py`, `discussion_mail.html` | Who is mailed about a discussion post, and the text |
 | `solrtraining_material/lms_patches.py` | Temporary fixes to Frappe LMS, wired in `hooks.py`; each says its issue and when to remove it |
 | `solrtraining_material/mails.py`, `enrolment_mail.html` | What the student mails share: the logo card, the instructor's signature, and the enrolment mail installed as an Email Template on every migrate |
-| `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log) |
+| `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log), Delivery Certificate |
 | `solrtraining_material/solrtraining_material/notification/` | One standard Notification per rule and language: `.json` plus its `.html` text |
 | `tests/` | Offline tests with a stubbed `frappe` module |
 | `.github/workflows/` | `test.yml` on every PR; `release.yml` on every push to `main` |
@@ -49,6 +52,11 @@ It holds no course content. Related repositories:
   in `send_for()`.
 - **A reminder is never sent twice or late.** The log row's `key` is unique, and a mail
   whose occasion has started is dropped. Keep both when changing the rules.
+- **A certificate never costs the exam, and is not issued in the student's request.**
+  `on_submission` runs inside the student's own submission, so it catches and logs
+  everything and only queues. The insert happens in the queued job and the hourly one,
+  as Administrator: the LMS renders the certificate mail from an Email Template, which a
+  student may not read. Keep `due()` free of Frappe, as for the reminders.
 - **A discussion mail never costs the post.** `mail_instructors` runs inside the student's
   own request, so it catches and logs everything.
 - **An LMS patch is temporary and says so.** It goes in `lms_patches.py` with its issue,
