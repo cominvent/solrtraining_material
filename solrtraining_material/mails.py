@@ -8,20 +8,29 @@ the reminders the same card, with the class names of Frappe's own mail style she
 from __future__ import annotations
 
 import datetime as dt
+from hashlib import md5
 from html import escape
 from pathlib import Path
 
 ENROLMENT_MAIL = "Delivery Enrolment"       # the sync puts this name on each batch
 ENROLMENT_SUBJECT = "Welcome to {{ title }}"
 ENROLMENT_FILE = Path(__file__).parent / "enrolment_mail.html"
+# The SolrTraining logo, sun and name, 28 px high at four times the size, on white: a
+# mail program in dark mode would lose the dark letters on a transparent one. Drawn from
+# slides/theme/assets/solrtraining-logo.svg in cominvent/solrtraining.com. PNG, because
+# Gmail and Outlook show no SVG. templates/emails/standard.html knows it by this name.
+LOGO_FILE = Path(__file__).parent / "solrtraining-mail-logo.png"
 
 
 def card_open(title: str, site_url: str, logo: str | None, brand: str | None) -> str:
     """Everything before the text: the frame of Frappe's templates/emails/standard.html
     and its email_header.html, with the green dot the LMS uses."""
     masthead = ""
+    if logo and LOGO_FILE.stem in logo:         # our logo spells the name itself
+        brand = None
     if logo or brand:
-        inner = (f'<img src="{escape(logo)}" height="28" class="brand-logo">' if logo else "") \
+        inner = (f'<img src="{escape(logo)}" height="28" class="brand-logo" alt="SolrTraining">'
+                 if logo else "") \
             + (f'<span class="brand-name">{escape(brand)}</span>' if brand else "")
         masthead = ('<tr><td align="left" valign="middle" class="email-masthead">'
                     f'<a href="{escape(site_url)}" style="text-decoration:none !important">{inner}</a></td></tr>')
@@ -171,3 +180,23 @@ def install_enrolment_mail() -> None:
     doc.update({"subject": ENROLMENT_SUBJECT, "use_html": 1,
                 "response_html": ENROLMENT_FILE.read_text()})
     doc.save(ignore_permissions=True)
+
+
+def install_mail_logo() -> None:
+    """after_install and after_migrate: put our logo on every outgoing Email Account, where
+    Frappe looks before it takes the site's own logo. So all mail has it, and the login
+    page and the LMS's menu keep theirs. An edit made on the site lasts until the next
+    migrate. Written without saving the account, because a save logs in to the mail server."""
+    import frappe
+
+    content = LOGO_FILE.read_bytes()
+    # Frappe adds a suffix to a name already taken, so an unchanged logo is found by content
+    url = frappe.db.get_value("File", {"content_hash": md5(content, usedforsecurity=False).hexdigest(),
+                                       "file_name": ["like", f"{LOGO_FILE.stem}%"],
+                                       "is_private": 0}, "file_url")
+    if not url:
+        doc = frappe.get_doc({"doctype": "File", "file_name": LOGO_FILE.name, "is_private": 0,
+                              "folder": "Home/Attachments", "content": content})
+        url = doc.insert(ignore_permissions=True).file_url
+    for name in frappe.get_all("Email Account", {"enable_outgoing": 1}, pluck="name"):
+        frappe.db.set_value("Email Account", name, "brand_logo", url)

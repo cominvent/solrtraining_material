@@ -1,0 +1,8 @@
+{#- Every mail with a card (the LMS's, and Frappe's own such as password reset) is wrapped
+in the template of this name, and an app's own comes before Frappe's. This one is Frappe's,
+except that when the logo is ours (mails.LOGO_FILE) the site's name is not written beside
+it, because the logo spells it, and the image says the name to a reader who blocks images. -#}
+{%- set ours = "solrtraining-mail-logo" in (brand_logo or "") -%}
+{%- if ours %}{% set brand_name = "" %}{% endif -%}
+{%- set mail %}{% include "frappe/templates/emails/standard.html" %}{% endset -%}
+{{ mail | replace('class="brand-logo"', 'class="brand-logo" alt="SolrTraining"') if ours else mail }}

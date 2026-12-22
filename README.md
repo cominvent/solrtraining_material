@@ -99,6 +99,13 @@ The LMS puts its own mails in a card with the site's logo; a Notification cannot
 that, so `mails.py` builds the same card (`doc.card_open`, `doc.card_close`) with the
 class names of Frappe's mail style sheet.
 
+The logo in the card is SolrTraining's (`solrtraining-mail-logo.png`), in every mail the
+site sends, Frappe's own included. On every migrate `mails.install_mail_logo` uploads it as
+a public file and sets it as **Brand Logo** on each outgoing Email Account, which Frappe
+prefers to the site's logo; the login page and the LMS's menu keep the site's. The logo
+spells the name, so `templates/emails/standard.html` wraps Frappe's template of that name
+and leaves out the site name beside it.
+
 The mail a student gets on enrolment is sent by the LMS. `enrolment_mail.html` replaces
 its text: it is installed as the Email Template **Delivery Enrolment** on every migrate
 (so an edit on the site is overwritten), and solrtraining.com's sync names it on each

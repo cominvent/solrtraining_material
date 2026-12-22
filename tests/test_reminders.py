@@ -14,6 +14,7 @@ import unittest
 from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -412,6 +413,53 @@ class Shipped(unittest.TestCase):
                 self.assertIn('<table class="laptop-box"', html)
                 self.assertIn("Have this done by <strong>Tuesday 23 February</strong>", html)
                 self.assertEqual(subject, "Get your laptop ready for Search & Solr")
+
+    def test_our_logo_stands_alone_in_the_card(self):
+        ours = mails.card_open("T", "https://lms", "/files/solrtraining-mail-logo1a2b3c.png", "Brand")
+        self.assertIn('alt="SolrTraining"', ours)
+        self.assertNotIn("brand-name", ours)
+        self.assertIn('<span class="brand-name">Brand</span>',
+                      mails.card_open("T", "https://lms", "/files/other.png", "Brand"))
+
+    @unittest.skipUnless(MAIL_LIBS, "needs babel and jinja2, which Frappe has")
+    def test_our_logo_stands_alone_in_frappes_own_mails(self):
+        """The wrapper, around the masthead of Frappe 16's templates/emails/standard.html."""
+        from jinja2 import DebugUndefined, DictLoader
+        from jinja2.sandbox import SandboxedEnvironment
+        name = "templates/emails/standard.html"
+        env = SandboxedEnvironment(undefined=DebugUndefined, loader=DictLoader({
+            name: (ROOT / "solrtraining_material" / name).read_text(),
+            "frappe/" + name: '{% if brand_logo %}<img src="{{ brand_logo }}" class="brand-logo"/>{% endif %}'
+                              '{% if brand_name %}<b>{{ brand_name }}</b>{% endif %}{{ content }}'}))
+
+        def mail(logo):
+            return env.get_template(name).render(brand_logo=logo, brand_name="Brand",
+                                                 content="<p>Hi</p>").strip()
+        logo = f"/files/{mails.LOGO_FILE.name}"
+        self.assertEqual(mail(logo), f'<img src="{logo}" class="brand-logo" alt="SolrTraining"/><p>Hi</p>')
+        self.assertEqual(mail("/x.png"), '<img src="/x.png" class="brand-logo"/><b>Brand</b><p>Hi</p>')
+        self.assertEqual(mail(None), "<b>Brand</b><p>Hi</p>")      # and a mail with no card
+
+    def test_the_logo_goes_on_every_outgoing_account_and_is_uploaded_once(self):
+        files, accounts = [], {"noreply": None, "sales": None}
+
+        class File(SimpleNamespace):
+            def insert(self, ignore_permissions=False):
+                self.file_url = f"/files/{self.file_name}"
+                files.append(self)
+                return self
+        frappe = SimpleNamespace(
+            get_doc=lambda d: File(**d),
+            get_all=lambda doctype, filters, pluck: list(accounts),
+            db=SimpleNamespace(
+                get_value=lambda doctype, filters, field: files[0].file_url if files else None,
+                set_value=lambda doctype, name, field, value: accounts.update({name: value})))
+        with mock.patch.dict(sys.modules, {"frappe": frappe}):
+            mails.install_mail_logo()
+            mails.install_mail_logo()
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].is_private, 0)
+        self.assertEqual(set(accounts.values()), {"/files/solrtraining-mail-logo.png"})
 
     @unittest.skipUnless(MAIL_LIBS, "needs babel and jinja2, which Frappe has")
     def test_the_enrolment_mail(self):
