@@ -92,6 +92,19 @@ Each rule's mail text is an `.html` file beside its Notification in
 language today; a batch's `language` field on Delivery Reminders picks the text.
 How to change a text or add a language is in [`AGENTS.md`](AGENTS.md).
 
+## Discussion mails to the instructors
+
+The LMS tells people about a post in a batch's discussion only inside the LMS: its
+notification is of type Alert, which Frappe never mails. So when somebody writes there,
+`discussions.py` mails the batch's instructors (cominvent/solrtraining-frappe#12), with
+the post, a link to the discussion, and the writer's address as Reply-To. Students are not
+mailed.
+
+An instructor gets no mail about their own post, nor a second one about a post that
+mentions them, which Frappe mails itself. To stop the mails, switch off *Enable Email
+Notifications* in the instructor's Notification Settings; that stops Frappe's other
+notification mails too. Discussions on a lesson are not covered.
+
 ## Install
 
 ```sh
