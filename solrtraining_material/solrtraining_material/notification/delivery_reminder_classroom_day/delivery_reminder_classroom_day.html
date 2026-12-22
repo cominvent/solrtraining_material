@@ -1,6 +1,6 @@
 {{ doc.card_open }}
 <p>Hi {{ doc.member_name | e }},</p>
-<p>This is a reminder that <strong>{{ doc.batch_title | e }}</strong> meets in class on {{ doc.day_text }} at {{ doc.time_text }}.</p>
+<p>This is a reminder that the Solr training for <strong>{{ doc.batch_title | e }}</strong> meets in class on {{ doc.day_text }} at {{ doc.time_text }}.</p>
 <p>The plan for the day, with every chapter, is on the training page:<br>
 <a href="{{ doc.link }}">Open the training page</a></p>
 {% if doc.has_labs %}<p>Have you run <code>./labctl doctor</code>? The labs run on your own laptop: <a href="{{ doc.link }}">how to get it ready</a>.</p>

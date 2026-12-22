@@ -393,7 +393,8 @@ class Shipped(unittest.TestCase):
                 doc={**doc, "instructor_name": "", "instructor_email": ""})
             self.assertIn("<p>Solrtraining.com</p>", alone)
             self.assertNotIn("Questions?", alone)
-            self.assertIn("Search &amp; Solr", html)
+            # a training's title is often just a customer and a place: say what it is
+            self.assertRegex(html, r"Solr training for (<strong>)?Search &amp; Solr")
             self.assertIn('<a href="https://lms/b">', html)
             if "Live Class" in n["name"]:
                 self.assertIn("starts on Wednesday 24 February at 13:00 (Europe/Oslo)", html)
@@ -434,7 +435,7 @@ class Shipped(unittest.TestCase):
 
         text, html = mail()
         self.assertEqual(text, (
-            "Hi Anna &lt;b&gt;, You are enrolled in Search &amp; Solr. The training starts on "
+            "Hi Anna &lt;b&gt;, You are enrolled in the Solr training for Search &amp; Solr. It starts on "
             "Wednesday 17 February at 09:00. There is some work to do on your own before then. "
             "You can start on Wednesday 27 January, and should be done by Friday 12 February. "
             "The training page has the full plan, all the material and the links to the online "

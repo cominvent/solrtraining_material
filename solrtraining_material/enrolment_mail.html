@@ -1,6 +1,6 @@
 {%- set t = training_facts(name) -%}
 <p>Hi {{ student_name | e }},</p>
-<p>You are enrolled in <strong>{{ title | e }}</strong>. The training starts on {{ t.day_text }} at {{ t.time_text }}.</p>
+<p>You are enrolled in the Solr training for <strong>{{ title | e }}</strong>. It starts on {{ t.day_text }} at {{ t.time_text }}.</p>
 {% if t.precourse %}<p>There is some work to do on your own before then. You can start {% if t.precourse_open %}now{% else %}on {{ t.precourse_start_text }}{% endif %}{% if t.precourse_done_by_text %}, and should be done by {{ t.precourse_done_by_text }}{% endif %}.</p>
 {% endif %}{{ t.laptop_box }}
 <p>The training page has the full plan{% if t.online %}, all the material and the links to the online sessions{% else %} and all the material{% endif %}:<br>
