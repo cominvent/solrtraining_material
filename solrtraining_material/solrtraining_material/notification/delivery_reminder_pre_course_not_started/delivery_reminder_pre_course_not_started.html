@@ -1,6 +1,6 @@
 {{ doc.card_open }}
 <p>Hi {{ doc.member_name | e }},</p>
-<p>Before the first day of <strong>{{ doc.batch_title | e }}</strong>, on {{ doc.day_text }}, there is some work to do on your own. It looks like you have not started it yet.</p>
+<p>Before the first day of the Solr training for <strong>{{ doc.batch_title | e }}</strong>, on {{ doc.day_text }}, there is some work to do on your own. It looks like you have not started it yet.</p>
 <p>It is all on the training page, under "Before the training":<br>
 <a href="{{ doc.link }}">Open the training page</a></p>
 {% if doc.instructor_email %}<p>Questions? Write to <a href="mailto:{{ doc.instructor_email | e }}">{{ doc.instructor_email | e }}</a>.</p>

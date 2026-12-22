@@ -40,3 +40,12 @@ class DeliveryReminderSent(Document):
 	@property
 	def card_close(self) -> str:
 		return mails.CARD_CLOSE
+
+	@property
+	def has_labs(self) -> bool:
+		return mails.laptop_facts(self.batch)["labs"]
+
+	@property
+	def laptop_box(self) -> str:
+		"""The "get your laptop ready" box, empty when the training has no labs."""
+		return mails.laptop_box_for(self.batch, self.link)

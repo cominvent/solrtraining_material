@@ -42,7 +42,8 @@ It holds no course content. Related repositories:
 
 ## Rules
 
-- **Access fails closed.** A chapter missing from `material.json` is staff-only, and a
+- **Access fails closed.** A chapter missing from `material.json` is staff-only, a
+  lab zip whose delivery has no Delivery Reminders document is too, and a
   path that resolves outside the material root is refused. Any change to `renderer.py`
   keeps both, with a test for what it adds.
 - **Keep `due()` free of Frappe** so reminder logic stays testable offline. Put LMS reads
@@ -93,8 +94,10 @@ Norwegian, for instance:
 
 1. Add `nb` with its day pattern (`EEEE d. MMMM`) to `LANGUAGES` in `reminders.py`, and
    to the options of `language` in `delivery_reminders.json` (bump `modified`).
-2. Copy the four notification folders under new names, with `doc.language == "nb"` in the
+2. Copy the notification folders, one per rule, under new names, with `doc.language == "nb"` in the
    condition, and translate subject and text.
+
+3. Add the language to `LAPTOP` in `mails.py`, the box three of the mails share.
 
 A test fails unless every language has exactly one text for every rule. To go by each
 student's language instead of the batch's, set `language` per student in `due()`.

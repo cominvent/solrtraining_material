@@ -18,6 +18,7 @@ path. It answers only for `/material/…`:
 | Staff (System Manager · Course Creator · Moderator · LMS Admin) | served |
 | Enrolled in the course that owns the chapter (`LMS Enrollment`) | served |
 | Member of a batch that includes that course (`LMS Batch Enrollment` + `Batch Course`) | served |
+| Member of the one batch a lab zip was made for (manifest entry with `delivery`) | served, that zip only |
 | Anyone else | 403 with a friendly page |
 
 Access is **fail-closed**: a chapter missing from the manifest is staff-only, and
@@ -38,7 +39,8 @@ request goes through the access check.
 
 ```json
 {
-  "cloud-architecture": { "course": "solr-cloud-architecture" }
+  "cloud-architecture": { "course": "solr-cloud-architecture" },
+  "labs-2027-02-hkdir-tromso": { "delivery": "2027-02-hkdir-tromso" }
 }
 ```
 
@@ -81,6 +83,7 @@ due (or 19:00 the same day for a late class) instead of being lost.
 | `live_class` | `hours_before` hours before each live class |
 | `precourse_not_started` | `days_after_enrolment` days after enrolment (or after the pre-course's start date, if that is later), or at once if day 1 is nearer, to a student with no progress in any pre-course course |
 | `precourse_not_completed` | `days_before_day_1` days before day 1 at 09:00, to a student who has not completed every pre-course course |
+| `laptop_check` | `days_before_day_1` days before day 1 at 09:00, to every student of a training with labs who was enrolled before then |
 
 The LMS's own "batch starts tomorrow" and "your class is today" jobs are stopped after
 every migrate (`after_migrate`), so a student never gets both.
@@ -104,6 +107,30 @@ the template asks `training_facts(name)` for the first day of class and the pre-
 It is not set for the whole site, because the LMS renders it as the user who enrols and
 only a Desk User may read an Email Template: a student enrolling themselves, or paying,
 would get no mail. It is in English only, whatever the batch's `language`.
+
+### The laptop
+
+A training with labs needs a laptop that has Docker, the labs and their images on it
+before the first day (cominvent/solrtraining.com#207). The instructions are on the
+training page, which solrtraining.com's sync writes, and nowhere else. The mails carry
+one framed box, `mails.laptop_box`: what to do in four lines, the day to have it done by
+(the day before the first day of class) and a link to the training page.
+
+| Mail | Carries |
+|---|---|
+| The enrolment mail | The box (`{{ t.laptop_box }}`) |
+| `laptop_check` | The box (`{{ doc.laptop_box }}`), days ahead: a work laptop may need the IT department for Docker |
+| `classroom_day` | One line, "Have you run `./labctl doctor`?", with the link |
+
+All three depend on `labs` on the batch's Delivery Reminders, which the sync sets when a
+chapter of the delivery has a lab that runs in Docker. Without it no mail mentions a
+laptop. The box's wording is in `mails.LAPTOP`, one entry per language.
+
+The training page links to the batch's own lab zip, which holds only the labs sold in it,
+and to the Windows page. The doorman serves the zip to that batch's students and to staff:
+its `material.json` entry is `{"delivery": "<slug>"}`, and the Delivery Reminders document
+with that `delivery` names the batch. The Windows page is served like any chapter; its
+entry is owned by every course.
 
 ### Texts and languages
 

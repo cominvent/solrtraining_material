@@ -21,6 +21,7 @@ frappe._roles: list[str] = []
 frappe._enrollments: list[dict] = []
 frappe._batch_enrollments: list[str] = []
 frappe._batch_courses: list[dict] = []
+frappe._deliveries: dict[str, str] = {}           # delivery slug → batch
 
 
 def get_site_path(*parts):
@@ -40,12 +41,16 @@ class _DB:
             batches = filters["parent"][1]
             return any(bc["parent"] in batches and bc["course"] == filters["course"]
                        for bc in frappe._batch_courses)
+        if doctype == "LMS Batch Enrollment":
+            return any(b in filters["batch"][1] for b in frappe._batch_enrollments)
         return False
 
 
 def get_all(doctype, filters=None, pluck=None):
     if doctype == "LMS Batch Enrollment":
         return list(frappe._batch_enrollments)
+    if doctype == "Delivery Reminders":
+        return [b for d, b in frappe._deliveries.items() if d == filters["delivery"]]
     return []
 
 
@@ -251,6 +256,61 @@ def test_missing_file_is_404(tmp_path):
     frappe.session.user = "s@example.com"
     frappe._roles = ["System Manager"]
     assert render("material/cloud-architecture/nope.html").status_code == 404
+
+
+def test_the_windows_page_is_shared_by_every_course(tmp_path):
+    """solrtraining.com's material build gives the Windows setup page a manifest entry
+    owned by every course (solrtraining.com#207). To the renderer it is a chapter: a
+    student of any one course, or of a batch with one, gets it, and nobody else."""
+    setup_site(tmp_path, {"WINDOWS": {"course": "course-a", "courses": ["course-a", "course-b"]}})
+    (tmp_path / "private" / "material" / "WINDOWS.html").write_text("<h1>WSL2</h1>")
+    windows = "material/WINDOWS"
+
+    frappe.session.user = "outsider@example.com"
+    assert render(windows).status_code == 403
+
+    frappe.session.user = "student@example.com"       # enrolled in one course only
+    frappe._enrollments = [{"member": "student@example.com", "course": "course-b"}]
+    # Frappe has already taken .html off the path; the file is found all the same
+    assert render(windows).status_code == 200 and b"WSL2" in render(windows).data
+
+    frappe._enrollments = []                          # in a batch with one course
+    frappe._batch_enrollments = ["tromso"]
+    frappe._batch_courses = [{"parent": "tromso", "course": "course-a"}]
+    assert render(windows).status_code == 200
+
+
+def test_a_lab_zip_is_for_the_students_of_its_own_batch(tmp_path):
+    """A batch has its own lab zip, with the labs sold in it (solrtraining.com, decision
+    195). Being in a course, or in another batch with the same course, is not enough."""
+    setup_site(tmp_path, {"labs-tromso": {"delivery": "tromso"},
+                          "cloud-architecture": {"courses": ["course-a"]}})
+    folder = tmp_path / "private" / "material" / "labs-tromso"
+    folder.mkdir()
+    (folder / "solrtraining-labs.zip").write_bytes(b"PK\x03\x04")
+    bundle = "material/labs-tromso/solrtraining-labs.zip"
+    frappe._deliveries = {"tromso": "batch-t", "oslo": "batch-o"}
+
+    frappe.session.user = "student@example.com"
+    frappe._enrollments = [{"member": "student@example.com", "course": "course-a"}]
+    frappe._batch_enrollments = ["batch-o"]
+    frappe._batch_courses = [{"parent": "batch-o", "course": "course-a"}]
+    assert render("material/cloud-architecture").status_code == 200
+    assert render(bundle).status_code == 403
+
+    frappe._batch_enrollments = ["batch-o", "batch-t"]
+    res = render(bundle)
+    assert res.status_code == 200 and res.data.startswith(b"PK")
+    assert res.mimetype == "application/zip"
+
+    frappe._deliveries = {}                           # not synced yet: closed
+    assert render(bundle).status_code == 403
+    frappe._roles = ["Moderator"]                     # staff get everything
+    assert render(bundle).status_code == 200
+
+    frappe._roles = []
+    frappe.session.user = "Guest"
+    assert render(bundle).status_code == 302
 
 
 if __name__ == "__main__":

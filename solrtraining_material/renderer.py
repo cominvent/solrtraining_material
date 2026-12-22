@@ -9,7 +9,8 @@ Access rules, in order:
   2. Staff role               → allowed (System Manager / Course Creator / Moderator)
   3. Enrolled in the course   → allowed  (LMS Enrollment)
   4. In a batch that includes the course → allowed  (LMS Batch Enrollment + Batch Course)
-  5. otherwise                → 403
+  5. A delivery's lab zip     → only for students of that delivery's batch
+  6. otherwise                → 403
 
 Material (slide decks, lab instructions, lab bundles) is plain static content
 living OUTSIDE the web root, under
@@ -68,6 +69,18 @@ def courses_for(chapter: str) -> list[str]:
     entry = load_manifest().get(chapter) or {}
     courses = entry.get("courses") or ([entry["course"]] if entry.get("course") else [])
     return [c for c in courses if c]
+
+
+def in_delivery(delivery: str) -> bool:
+    """A student of the batch this delivery became.
+
+    A batch has its own lab zip, with only the labs sold in it, so its manifest entry is
+    {"delivery": "<slug>"} and courses do not open it. The batch is found through the
+    Delivery Reminders document the sync writes for it; without one, nobody is let in."""
+    batches = frappe.get_all("Delivery Reminders", filters={"delivery": delivery},
+                             pluck="batch")
+    return bool(batches and frappe.db.exists(
+        "LMS Batch Enrollment", {"member": frappe.session.user, "batch": ["in", batches]}))
 
 
 def is_staff() -> bool:
@@ -135,11 +148,17 @@ class MaterialRenderer:
                 "Location": f"/login?redirect-to={frappe.utils.quote(target)}"})
 
         if not is_staff() and chapter not in SHARED_DIRS:
+            delivery = (load_manifest().get(chapter) or {}).get("delivery")
             courses = courses_for(chapter)
-            if not courses:
+            if delivery:
+                if not in_delivery(delivery):
+                    return self._forbidden(
+                        "This download is for the students of one training. "
+                        "If you are attending it, ask your instructor to add you.")
+            elif not courses:
                 return self._forbidden(
                     "This material is not published to students yet.")
-            if not any(has_course_access(c) for c in courses):
+            elif not any(has_course_access(c) for c in courses):
                 return self._forbidden(
                     "You do not have access to this course's material. "
                     "If you are attending a class, ask your instructor to add you.")

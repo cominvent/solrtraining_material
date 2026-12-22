@@ -1,6 +1,6 @@
 {{ doc.card_open }}
 <p>Hi {{ doc.member_name | e }},</p>
-<p><strong>{{ doc.batch_title | e }}</strong> starts on {{ doc.day_text }}, and the pre-course is not finished yet. The class builds on it, so please get through it before then.</p>
+<p>The Solr training for <strong>{{ doc.batch_title | e }}</strong> starts on {{ doc.day_text }}, and the pre-course is not finished yet. The class builds on it, so please get through it before then.</p>
 <p><a href="{{ doc.link }}">Open the training page</a></p>
 {% if doc.instructor_email %}<p>Questions? Write to <a href="mailto:{{ doc.instructor_email | e }}">{{ doc.instructor_email | e }}</a>.</p>
 {% endif %}<p>{% if doc.instructor_name %}{{ doc.instructor_name | e }}, {% endif %}Solrtraining.com</p>
