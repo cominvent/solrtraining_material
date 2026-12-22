@@ -18,6 +18,7 @@ path. It answers only for `/material/…`:
 | Staff (System Manager · Course Creator · Moderator · LMS Admin) | served |
 | Enrolled in the course that owns the chapter (`LMS Enrollment`) | served |
 | Member of a batch that includes that course (`LMS Batch Enrollment` + `Batch Course`) | served |
+| Member of the one batch a lab zip was made for (manifest entry with `delivery`) | served, that zip only |
 | Anyone else | 403 with a friendly page |
 
 Access is **fail-closed**: a chapter missing from the manifest is staff-only, and
@@ -38,7 +39,8 @@ request goes through the access check.
 
 ```json
 {
-  "cloud-architecture": { "course": "solr-cloud-architecture" }
+  "cloud-architecture": { "course": "solr-cloud-architecture" },
+  "labs-2027-02-hkdir-tromso": { "delivery": "2027-02-hkdir-tromso" }
 }
 ```
 
@@ -124,9 +126,11 @@ All three depend on `labs` on the batch's Delivery Reminders, which the sync set
 chapter of the delivery has a lab that runs in Docker. Without it no mail mentions a
 laptop. The box's wording is in `mails.LAPTOP`, one entry per language.
 
-The lab bundle and the Windows page the training page links to are served by the
-doorman like any chapter: the material build gives each a `material.json` entry owned by
-every course (`labs`, `WINDOWS`), so no access rule here knows about them.
+The training page links to the batch's own lab zip, which holds only the labs sold in it,
+and to the Windows page. The doorman serves the zip to that batch's students and to staff:
+its `material.json` entry is `{"delivery": "<slug>"}`, and the Delivery Reminders document
+with that `delivery` names the batch. The Windows page is served like any chapter; its
+entry is owned by every course.
 
 ### Texts and languages
 

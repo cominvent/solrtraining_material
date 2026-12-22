@@ -42,7 +42,8 @@ It holds no course content. Related repositories:
 
 ## Rules
 
-- **Access fails closed.** A chapter missing from `material.json` is staff-only, and a
+- **Access fails closed.** A chapter missing from `material.json` is staff-only, a
+  lab zip whose delivery has no Delivery Reminders document is too, and a
   path that resolves outside the material root is refused. Any change to `renderer.py`
   keeps both, with a test for what it adds.
 - **Keep `due()` free of Frappe** so reminder logic stays testable offline. Put LMS reads
