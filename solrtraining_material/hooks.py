@@ -14,19 +14,28 @@ page_renderer = ["solrtraining_material.renderer.MaterialRenderer"]
 after_install = [
 	"solrtraining_material.reminders.stop_lms_reminders",
 	"solrtraining_material.mails.install_enrolment_mail",
+	"solrtraining_material.certificates.install_certificate_mail",
 ]
 after_migrate = after_install
-# For the enrolment mail's template
-jinja = {"methods": ["solrtraining_material.mails.training_facts"]}
+# For the enrolment mail's template, and the certificate mail's
+jinja = {
+	"methods": [
+		"solrtraining_material.mails.training_facts",
+		"solrtraining_material.mails.instructor",
+	]
+}
 # A log row or a batch's settings must not stop anyone deleting the batch or the student.
-ignore_links_on_delete = ["Delivery Reminders", "Delivery Reminder Sent"]
+ignore_links_on_delete = ["Delivery Reminders", "Delivery Reminder Sent", "Delivery Certificate"]
 scheduler_events = {
-	"hourly": ["solrtraining_material.reminders.run"],
+	"hourly": ["solrtraining_material.reminders.run", "solrtraining_material.certificates.run"],
 }
 
 # The LMS never mails a post in a batch's discussion (cominvent/solrtraining-frappe#12).
 doc_events = {
 	"Discussion Reply": {"after_insert": "solrtraining_material.discussions.mail_instructors"},
+	# A student who passes a delivery's exam gets its certificate of training
+	# (cominvent/solrtraining.com#293); certificates.py says why it is queued.
+	"LMS Quiz Submission": {"on_update": "solrtraining_material.certificates.on_submission"},
 }
 
 # TEMPORARY PATCH of Frappe LMS (cominvent/solrtraining-frappe#6): hide the course price

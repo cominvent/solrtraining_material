@@ -139,6 +139,40 @@ Each rule's mail text is an `.html` file beside its Notification in
 language today; a batch's `language` field on Delivery Reminders picks the text.
 How to change a text or add a language is in [`AGENTS.md`](AGENTS.md).
 
+## Certificates of training
+
+A student who passes the exam of a delivery gets the delivery's certificate
+(cominvent/solrtraining.com#293). It is the LMS's own `LMS Certificate`, for the batch as
+a whole: it shows on the student's profile, downloads as a PDF, and the LMS mails the
+student when it is made. What the LMS lacks is the rule: its button on a batch gives a
+certificate to every student, whatever they scored. `certificates.py` is that rule.
+
+solrtraining.com's `sync.py --delivery` writes one **Delivery Certificate** document per
+`LMS Batch`: the exam (an `LMS Quiz`), the Print Format the certificate is drawn with,
+and what the certificate says the training was (its name, days and hours, the modules
+taught), which the Print Format reads. The Print Format itself is written by the sync
+too; this app holds no design.
+
+| When | What happens |
+|---|---|
+| A student of the batch submits the exam and passes | A job is queued, and within a minute the student has the certificate and the mail |
+| Every hour | Every batch is gone through for whoever passed and has none: a result changed by hand, a student enrolled after passing |
+| Somebody outside the batch passes (staff trying the exam) | Nothing |
+| *Issue certificates* is switched off on the document | Nothing more is issued; certificates already issued stay |
+
+A certificate is issued once per student and batch, and never taken back by this app.
+It is not issued inside the student's own request: the LMS renders its mail there and
+then from an Email Template, which a student may not read, and the insert would fail.
+
+The mail's text is `certificate_mail.html`, installed as the Email Template **Training
+Certificate** on every migrate (so an edit on the site is overwritten) and named in LMS
+Settings as the *Certificate Email Template* while that field is empty. It replaces the
+LMS's "Congratulations on getting certified!": a certificate of training certifies nobody.
+The setting is the site's, so a certificate issued by hand for a course gets the same mail.
+
+Badges need nothing from this app: an `LMS Badge` with a condition on `LMS Quiz
+Submission` is awarded by the LMS itself, and the sync writes those.
+
 ## Discussion mails to the instructors
 
 The LMS tells people about a post in a batch's discussion only inside the LMS: its

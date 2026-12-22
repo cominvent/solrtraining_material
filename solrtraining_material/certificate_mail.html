@@ -1,0 +1,7 @@
+{%- set who = instructor(batch_name) if batch_name else {} -%}
+{%- set link = frappe.utils.get_url('/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=' ~ (name | urlencode) ~ '&format=' ~ (template | urlencode) ~ '&no_letterhead=1') -%}
+<p>Hi {{ member_name | e }},</p>
+<p>{% if batch_name %}You have passed the exam of <strong>{{ batch_title | e }}</strong>. Congratulations!{% else %}You have completed <strong>{{ course_title | e }}</strong>. Congratulations!{% endif %} Your certificate of training is ready:<br>
+<a href="{{ link }}">Download the certificate (PDF)</a></p>
+<p>You need to be logged in to open it. It is also on your profile page on the site.</p>
+<p>{% if who.name %}{{ who.name | e }}, {% endif %}Solrtraining.com</p>
