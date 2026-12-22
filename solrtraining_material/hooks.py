@@ -19,6 +19,11 @@ scheduler_events = {
 	"hourly": ["solrtraining_material.reminders.run"],
 }
 
+# The LMS never mails a post in a batch's discussion (cominvent/solrtraining-frappe#12).
+doc_events = {
+	"Discussion Reply": {"after_insert": "solrtraining_material.discussions.mail_instructors"},
+}
+
 # TEMPORARY PATCH of Frappe LMS (cominvent/solrtraining-frappe#6): hide the course price
 # from enrolled students. lms_patches.py says why, and when to remove it.
 override_whitelisted_methods = {

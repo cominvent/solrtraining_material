@@ -6,12 +6,14 @@ is in [`README.md`](README.md); this file is how to change it safely.
 ## What this repo is
 
 `solrtraining_material` is a small Frappe app installed on **lms.solrtraining.com**
-(Frappe LMS, Frappe 16). It does two things, and carries temporary LMS fixes:
+(Frappe LMS, Frappe 16). It does three things, and carries temporary LMS fixes:
 
 - **the material doorman** (`renderer.py`): serves decks, lab pages and lab bundles at
   `/material/…` only to staff and to students enrolled in the owning course;
 - **delivery reminders** (`reminders.py`, the doctypes and notifications): hourly mails
   before classroom days and live classes, and pre-course nudges;
+- **discussion mails** (`discussions.py`): a mail to a batch's instructors for each post
+  in its discussion.
 - **temporary patches to Frappe LMS** (`lms_patches.py`): small fixes carried only until
   a released LMS has them.
 
@@ -27,9 +29,10 @@ It holds no course content. Related repositories:
 | Path | Holds |
 |---|---|
 | `solrtraining_material/__init__.py` | `__version__`, the only place the version is written |
-| `solrtraining_material/hooks.py` | `page_renderer`, the hourly job, `after_install`/`after_migrate` |
+| `solrtraining_material/hooks.py` | `page_renderer`, the hourly job, `after_install`/`after_migrate`, `doc_events` |
 | `solrtraining_material/renderer.py` | Routing, access rules, path safety, X-Accel-Redirect |
 | `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
+| `solrtraining_material/discussions.py`, `discussion_mail.html` | Who is mailed about a discussion post, and the text |
 | `solrtraining_material/lms_patches.py` | Temporary fixes to Frappe LMS, wired in `hooks.py`; each says its issue and when to remove it |
 | `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log) |
 | `solrtraining_material/solrtraining_material/notification/` | One standard Notification per rule and language: `.json` plus its `.html` text |
@@ -45,6 +48,8 @@ It holds no course content. Related repositories:
   in `send_for()`.
 - **A reminder is never sent twice or late.** The log row's `key` is unique, and a mail
   whose occasion has started is dropped. Keep both when changing the rules.
+- **A discussion mail never costs the post.** `mail_instructors` runs inside the student's
+  own request, so it catches and logs everything.
 - **An LMS patch is temporary and says so.** It goes in `lms_patches.py` with its issue,
   the LMS version it is for and when to remove it, and it wraps the LMS's method instead of
   copying it. Report the bug upstream too. Go through the file on every LMS upgrade.
