@@ -92,6 +92,12 @@ Each rule's mail text is an `.html` file beside its Notification in
 language today; a batch's `language` field on Delivery Reminders picks the text.
 How to change a text or add a language is in [`AGENTS.md`](AGENTS.md).
 
+## Temporary patches to Frappe LMS
+
+`solrtraining_material/lms_patches.py` carries fixes that a released Frappe LMS does not
+have yet. Today there is one: an enrolled student no longer sees the price of a course they
+already have (cominvent/solrtraining-frappe#6).
+
 ## Install
 
 ```sh
