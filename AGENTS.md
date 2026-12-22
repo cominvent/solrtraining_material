@@ -38,6 +38,7 @@ It holds no course content. Related repositories:
 | `solrtraining_material/discussions.py`, `discussion_mail.html` | Who is mailed about a discussion post, and the text |
 | `solrtraining_material/lms_patches.py` | Temporary fixes to Frappe LMS, wired in `hooks.py`; each says its issue and when to remove it |
 | `solrtraining_material/mails.py`, `enrolment_mail.html` | What the student mails share: the logo card, the instructor's signature, and the enrolment mail installed as an Email Template on every migrate |
+| `solrtraining_material/solrtraining-mail-logo.png`, `templates/emails/standard.html` | The logo in every mail, set on the outgoing Email Accounts on every migrate, and the wrapper around Frappe's own mail template that leaves out the site's name beside it. Check the wrapper on a Frappe upgrade |
 | `solrtraining_material/solrtraining_material/doctype/` | Delivery Reminders, its course rows, Delivery Reminder Sent (the log), Delivery Certificate |
 | `solrtraining_material/solrtraining_material/notification/` | One standard Notification per rule and language: `.json` plus its `.html` text |
 | `tests/` | Offline tests with a stubbed `frappe` module |

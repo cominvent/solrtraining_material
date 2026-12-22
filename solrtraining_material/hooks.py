@@ -15,6 +15,7 @@ after_install = [
 	"solrtraining_material.reminders.stop_lms_reminders",
 	"solrtraining_material.mails.install_enrolment_mail",
 	"solrtraining_material.certificates.install_certificate_mail",
+	"solrtraining_material.mails.install_mail_logo",
 ]
 after_migrate = after_install
 # For the enrolment mail's template, and the certificate mail's
