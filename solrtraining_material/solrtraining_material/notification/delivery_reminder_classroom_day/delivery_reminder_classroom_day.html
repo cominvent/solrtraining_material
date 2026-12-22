@@ -3,7 +3,8 @@
 <p>This is a reminder that <strong>{{ doc.batch_title | e }}</strong> meets in class on {{ doc.day_text }} at {{ doc.time_text }}.</p>
 <p>The plan for the day, with every chapter, is on the training page:<br>
 <a href="{{ doc.link }}">Open the training page</a></p>
-<p>See you there!</p>
+{% if doc.has_labs %}<p>Have you run <code>./labctl doctor</code>? The labs run on your own laptop: <a href="{{ doc.link }}">how to get it ready</a>.</p>
+{% endif %}<p>See you there!</p>
 {% if doc.instructor_email %}<p>Questions? Write to <a href="mailto:{{ doc.instructor_email | e }}">{{ doc.instructor_email | e }}</a>.</p>
 {% endif %}<p>{% if doc.instructor_name %}{{ doc.instructor_name | e }}, {% endif %}Solrtraining.com</p>
 {{ doc.card_close }}

@@ -253,6 +253,41 @@ def test_missing_file_is_404(tmp_path):
     assert render("material/cloud-architecture/nope.html").status_code == 404
 
 
+def test_material_shared_by_every_course(tmp_path):
+    """solrtraining.com's material build gives the one-download lab bundle and the
+    Windows setup page a manifest entry owned by every course (solrtraining.com#207).
+    To the renderer each is a chapter, so the rules above hold for them as they are:
+    a student of any one course, or of a batch with one, and nobody else."""
+    shared = {"course": "course-a", "courses": ["course-a", "course-b"]}
+    setup_site(tmp_path, {"labs": shared, "WINDOWS": shared,
+                          "cloud-architecture": {"courses": ["course-a"]}})
+    root = tmp_path / "private" / "material"
+    (root / "labs").mkdir()
+    (root / "labs" / "solrtraining-labs.zip").write_bytes(b"PK\x03\x04")
+    (root / "WINDOWS.html").write_text("<h1>WSL2</h1>")
+    bundle, windows = "material/labs/solrtraining-labs.zip", "material/WINDOWS"
+
+    frappe.session.user = "outsider@example.com"
+    assert render(bundle).status_code == 403
+    assert render(windows).status_code == 403
+
+    frappe.session.user = "student@example.com"       # enrolled in one course only
+    frappe._enrollments = [{"member": "student@example.com", "course": "course-b"}]
+    res = render(bundle)
+    assert res.status_code == 200 and res.data.startswith(b"PK")
+    assert res.mimetype == "application/zip"
+    # Frappe has already taken .html off the path; the file is found all the same
+    assert render(windows).status_code == 200 and b"WSL2" in render(windows).data
+
+    frappe._enrollments = []                          # in a batch with one course
+    frappe._batch_enrollments = ["tromso"]
+    frappe._batch_courses = [{"parent": "tromso", "course": "course-a"}]
+    assert render(bundle).status_code == 200
+
+    frappe.session.user = "Guest"
+    assert render(bundle).status_code == 302
+
+
 if __name__ == "__main__":
     import tempfile, traceback
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]

@@ -19,7 +19,7 @@ made late, is dropped rather than sent late.
 Mails go out in the daytime only, on the batch's clock (see `daytime`).
 
 No wording lives here: `due()` returns facts and a language, and the Notifications hold
-the texts. To add a language, see "Another language" in the README.
+the texts (the box about the laptop, which three mails share, is in `mails.py`). To add a language, see "Another language" in the README.
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ from zoneinfo import ZoneInfo
 # The languages the app has mail texts in, and how each writes a day (a Babel pattern).
 LANGUAGES = {"en": "EEEE d MMMM"}
 
-RULES = ("classroom_day", "live_class", "precourse_not_started", "precourse_not_completed")
+RULES = ("classroom_day", "live_class", "precourse_not_started", "precourse_not_completed",
+         "laptop_check")
 NUDGE_AT = dt.time(9, 0)        # the not-completed nudge has a day, not a time
 DAY_START = dt.time(9, 0)       # when a classroom day starts, if the batch has no time
 
@@ -171,11 +172,24 @@ def due(cfg: dict, batch: dict, rows: list[dict], classes: list[dict], students:
                         c.get("title") or batch.get("title"), c.get("join_url"))
 
     courses = list(cfg.get("precourse_courses") or [])
-    if courses and first_day:
+    if first_day:
         # The batch's own start time only when nothing on the day says when it begins: a
         # live class without chapters has no timetable row.
         day1 = min([d[first_day] for d in (begins_on, live_on) if first_day in d],
                    default=at(first_day, as_time(batch.get("start_time"), DAY_START)))
+
+    if cfg.get("laptop_check") and cfg.get("labs") and first_day:
+        # Days ahead, not the evening before: a work laptop may need the IT department
+        # for Docker (cominvent/solrtraining.com#207).
+        n = int(cfg.get("laptop_check_days_before_day_1") or 0)
+        when = daytime(at(first_day - dt.timedelta(days=n), NUDGE_AT), day1)
+        if when <= now < day1:
+            for s in students:
+                # Enrolled after it fell due: the enrolment mail has just said the same.
+                if s["enrolled"].astimezone(tz) <= when:
+                    add("laptop_check", s, "laptop", day1)
+
+    if courses and first_day:
         opens = as_date(cfg.get("precourse_start"))
 
         def pct(s, c):

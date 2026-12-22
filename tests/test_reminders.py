@@ -207,6 +207,51 @@ class PreCourse(unittest.TestCase):
         self.assertEqual([r for r in rules(out) if r[0].startswith("precourse")], [])
 
 
+class LaptopCheck(unittest.TestCase):
+    """cominvent/solrtraining.com#207: get the laptop ready, days before day 1."""
+    ON = {**CFG, "labs": 1, "laptop_check": 1, "laptop_check_days_before_day_1": 5}
+
+    def laptop(self, now, cfg=None, students=(ANNA,), sent=frozenset()):
+        return [m for m in due(at(now), students, cfg=cfg or self.ON, sent=sent)
+                if m["rule"] == "laptop_check"]
+
+    def test_five_days_before_day_1_to_everyone_once(self):
+        self.assertEqual(self.laptop("2027-02-12T08:00"), [])
+        out = self.laptop("2027-02-12T09:00")
+        self.assertEqual([(m["occasion"], m["member"]) for m in out],
+                         [("laptop", ANNA["member"])])
+        self.assertEqual(out[0]["starts"], at("2027-02-17T09:00"))     # day 1, for the mail
+        self.assertEqual(self.laptop("2027-02-13T10:00", sent={out[0]["key"]}), [])
+
+    def test_not_for_a_training_without_labs_nor_with_the_rule_off(self):
+        self.assertEqual(self.laptop("2027-02-12T09:00", {**self.ON, "labs": 0}), [])
+        self.assertEqual(self.laptop("2027-02-12T09:00", {**self.ON, "laptop_check": 0}), [])
+        self.assertEqual(self.laptop("2027-02-12T09:00", {**self.ON, "first_day": None}), [])
+
+    def test_late_but_never_once_day_1_has_begun(self):
+        self.assertEqual(len(self.laptop("2027-02-16T15:00")), 1)
+        self.assertEqual(self.laptop("2027-02-17T09:00"), [])
+
+    def test_a_student_enrolled_after_it_fell_due_has_it_in_the_enrolment_mail(self):
+        self.assertEqual(self.laptop("2027-02-15T11:00", students=(BO,)), [])
+        self.assertEqual(len(self.laptop("2027-02-15T11:00", students=(ANNA, BO))), 1)
+
+    def test_without_a_pre_course(self):
+        cfg = {**self.ON, "precourse_courses": []}
+        self.assertEqual(len(self.laptop("2027-02-12T09:00", cfg)), 1)
+
+    def test_the_box_is_whole_in_every_language(self):
+        for lang in reminders.LANGUAGES:
+            box = mails.laptop_box("https://lms/b?a=1&b=2", "Tuesday 16 February", lang)
+            for t in ("table", "tr", "td", "ol", "p"):
+                self.assertEqual(box.count(f"<{t}"), box.count(f"</{t}>"), t)
+            self.assertIn('href="https://lms/b?a=1&amp;b=2"', box)
+            self.assertNotRegex(box, "(?i)batch")
+            # every style inline: a mail client drops the rest
+            self.assertNotIn("<style", box)
+            self.assertNotIn("Have this done by", mails.laptop_box("https://lms/b", "", lang))
+
+
 class Shapes(unittest.TestCase):
     """Pre-course, classroom days and live classes are each optional."""
 
@@ -328,7 +373,9 @@ class Shipped(unittest.TestCase):
                "card_close": mails.CARD_CLOSE,
                "day_text": reminders.day_text(starts, "en"),
                "weekday_text": reminders.weekday_text(starts, "en"),
-               "time_text": reminders.time_text(starts, "en")}
+               "time_text": reminders.time_text(starts, "en"),
+               "has_labs": True,
+               "laptop_box": mails.laptop_box("https://lms/b", "Tuesday 23 February")}
         for path, n in self.notifications():
             html = env.from_string(path.with_suffix(".html").read_text()).render(doc=doc)
             subject = env.from_string(n["subject"]).render(doc=doc)
@@ -353,6 +400,17 @@ class Shipped(unittest.TestCase):
                 self.assertIn('<a href="https://zoom/1">', html)
                 none = env.from_string(n["message"]).render(doc={**doc, "join_url": None})
                 self.assertNotIn("Join the online session", none)
+            talk = env.from_string(n["message"]).render(
+                doc={**doc, "has_labs": False, "laptop_box": ""})
+            self.assertNotIn("labctl", talk, path.name)     # no labs, no word of a laptop
+            if "Classroom Day" in n["name"]:
+                # one line, not the box: the evening before is too late to install Docker
+                self.assertIn("Have you run <code>./labctl doctor</code>?", html)
+                self.assertNotIn("laptop-box", html)
+            if "Laptop Check" in n["name"]:
+                self.assertIn('<table class="laptop-box"', html)
+                self.assertIn("Have this done by <strong>Tuesday 23 February</strong>", html)
+                self.assertEqual(subject, "Get your laptop ready for Search & Solr")
 
     @unittest.skipUnless(MAIL_LIBS, "needs babel and jinja2, which Frappe has")
     def test_the_enrolment_mail(self):
@@ -364,7 +422,8 @@ class Shipped(unittest.TestCase):
             t = {"day_text": "Wednesday 17 February", "time_text": "09:00", "precourse": True,
                  "precourse_open": False, "precourse_start_text": "Wednesday 27 January",
                  "precourse_done_by_text": "Friday 12 February", "online": True,
-                 "instructor": {"name": "Kari", "email": "kari@example.com"}, **facts}
+                 "instructor": {"name": "Kari", "email": "kari@example.com"},
+                 "laptop_box": "", **facts}
             # what the LMS passes, medium included, which the mail leaves out
             html = env.from_string(mails.ENROLMENT_FILE.read_text()).render(
                 name="b", title="Search & Solr", student_name="Anna <b>", medium="Offline",
@@ -383,6 +442,20 @@ class Shipped(unittest.TestCase):
             "Kari, Solrtraining.com"))
         self.assertIn('href="https://lms/lms/batches/b"', html)
         self.assertIn("You can start now, and", mail(precourse_open=True)[0])
+        # A training with labs: the box, between the dates and the link to the page.
+        box = mails.laptop_box("https://lms/lms/batches/b", "Tuesday 16 February")
+        _, html = mail(laptop_box=box)
+        text = " ".join(re.sub(r"<[^>]+>", " ", html).split()).replace(" ,", ",")
+        self.assertIn("Friday 12 February. Important Before the training: get your laptop "
+                      "ready The labs run on your own laptop", text)
+        self.assertIn("Have this done by Tuesday 16 February : Install Docker Desktop. "
+                      "Download the labs from the training page. Run ./labctl doctor, which "
+                      "checks your laptop. Run ./labctl pull, which fetches what the labs "
+                      "run. The full instructions are on the training page, with what to do "
+                      "on Windows. The training page has the full plan", text)
+        self.assertEqual(html.count("<table"), html.count("</table>"))
+        # solrtraining.com's sync.py --verify looks for this in the template on the site
+        self.assertIn("laptop_box", mails.ENROLMENT_FILE.read_text())
         plain, _ = mail(precourse=False, online=False, instructor={"name": "", "email": ""})
         self.assertNotIn("on your own", plain)
         self.assertTrue(plain.endswith("the full plan and all the material: "

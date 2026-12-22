@@ -25,7 +25,11 @@
   "precourse_not_started",
   "precourse_not_started_days_after_enrolment",
   "precourse_not_completed",
-  "precourse_not_completed_days_before_day_1"
+  "precourse_not_completed_days_before_day_1",
+  "laptop_section",
+  "labs",
+  "laptop_check",
+  "laptop_check_days_before_day_1"
  ],
  "fields": [
   {
@@ -158,10 +162,36 @@
    "fieldtype": "Int",
    "label": "Days before the first day of class",
    "non_negative": 1
+  },
+  {
+   "fieldname": "laptop_section",
+   "fieldtype": "Section Break",
+   "label": "The laptop"
+  },
+  {
+   "default": "0",
+   "description": "A chapter of the delivery has a lab that runs in Docker. The enrolment mail, the laptop check and the classroom-day reminder then tell the student to get the laptop ready.",
+   "fieldname": "labs",
+   "fieldtype": "Check",
+   "label": "The training has labs to run on a laptop"
+  },
+  {
+   "default": "0",
+   "depends_on": "labs",
+   "fieldname": "laptop_check",
+   "fieldtype": "Check",
+   "label": "Send the laptop check"
+  },
+  {
+   "depends_on": "laptop_check",
+   "fieldname": "laptop_check_days_before_day_1",
+   "fieldtype": "Int",
+   "label": "Days before the first day of class",
+   "non_negative": 1
   }
  ],
  "links": [],
- "modified": "2026-12-21 12:00:00.000000",
+ "modified": "2026-12-22 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solrtraining Material",
  "name": "Delivery Reminders",
