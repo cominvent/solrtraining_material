@@ -22,3 +22,14 @@ ignore_links_on_delete = ["Delivery Reminders", "Delivery Reminder Sent"]
 scheduler_events = {
 	"hourly": ["solrtraining_material.reminders.run"],
 }
+
+# TEMPORARY PATCH of Frappe LMS (cominvent/solrtraining-frappe#6): hide the course price
+# from enrolled students. lms_patches.py says why, and when to remove it.
+override_whitelisted_methods = {
+	"lms.lms.utils.get_courses": "solrtraining_material.lms_patches.get_courses",
+	"lms.lms.utils.get_course_details": "solrtraining_material.lms_patches.get_course_details",
+	"lms.lms.utils.get_batch_courses": "solrtraining_material.lms_patches.get_batch_courses",
+	"lms.lms.utils.get_related_courses": "solrtraining_material.lms_patches.get_related_courses",
+	"lms.lms.utils.get_program_details": "solrtraining_material.lms_patches.get_program_details",
+	"lms.lms.api.get_my_courses": "solrtraining_material.lms_patches.get_my_courses",
+}

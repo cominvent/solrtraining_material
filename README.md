@@ -105,6 +105,12 @@ mentions them, which Frappe mails itself. To stop the mails, switch off *Enable 
 Notifications* in the instructor's Notification Settings; that stops Frappe's other
 notification mails too. Discussions on a lesson are not covered.
 
+## Temporary patches to Frappe LMS
+
+`solrtraining_material/lms_patches.py` carries fixes that a released Frappe LMS does not
+have yet. Today there is one: an enrolled student no longer sees the price of a course they
+already have (cominvent/solrtraining-frappe#6).
+
 ## Install
 
 ```sh
