@@ -48,4 +48,7 @@ override_whitelisted_methods = {
 	"lms.lms.utils.get_related_courses": "solrtraining_material.lms_patches.get_related_courses",
 	"lms.lms.utils.get_program_details": "solrtraining_material.lms_patches.get_program_details",
 	"lms.lms.api.get_my_courses": "solrtraining_material.lms_patches.get_my_courses",
+	# Not a patch, and stays: a student whose batch has its own labs zip does not see the
+	# download button of the single lab (cominvent/solrtraining.com#337).
+	"lms.lms.utils.get_lesson": "solrtraining_material.lab_button.get_lesson",
 }

@@ -40,9 +40,15 @@ request goes through the access check.
 ```json
 {
   "cloud-architecture": { "course": "solr-cloud-architecture" },
-  "labs-2027-02-hkdir-tromso": { "delivery": "2027-02-hkdir-tromso" }
+  "labs-2027-02-hkdir-tromso": {
+    "delivery": "2027-02-hkdir-tromso",
+    "chapters": ["first-hands-on", "indexing-basics"]
+  }
 }
 ```
+
+`chapters` lists the labs in a batch's zip. It opens nothing; it is what hides the
+download button below.
 
 ### Serving large assets
 
@@ -50,6 +56,15 @@ Set `SOLRTRAINING_MATERIAL_XACCEL` (e.g. `/protected-material`) and add a matchi
 `internal` nginx location pointing at the material directory; the app then returns
 an `X-Accel-Redirect` and nginx streams the file. Without it, the app streams
 the bytes itself — fine for decks and lab bundles.
+
+## The lab download button
+
+A lab lesson has a button that downloads that one lab. A student of a batch whose own zip
+holds the lab does not see it, since they have the lab from their training page
+(cominvent/solrtraining.com#337). `lab_button.py` takes the link out of the LMS's answer for
+that student; the lesson as stored is untouched. A lab that is not in the batch's zip keeps
+its button, and so do self-paced students. The button is hidden only: the zip's address
+still works for everyone with access to the course.
 
 ## Reminders and pre-course nudges
 

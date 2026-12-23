@@ -6,7 +6,7 @@ is in [`README.md`](README.md); this file is how to change it safely.
 ## What this repo is
 
 `solrtraining_material` is a small Frappe app installed on **lms.solrtraining.com**
-(Frappe LMS, Frappe 16). It does four things, and carries temporary LMS fixes:
+(Frappe LMS, Frappe 16). It does five things, and carries temporary LMS fixes:
 
 - **the material doorman** (`renderer.py`): serves decks, lab pages and lab bundles at
   `/material/…` only to staff and to students enrolled in the owning course;
@@ -15,7 +15,9 @@ is in [`README.md`](README.md); this file is how to change it safely.
 - **certificates of training** (`certificates.py`, the Delivery Certificate doctype): an
   `LMS Certificate` for each student of a batch who passes the batch's exam;
 - **discussion mails** (`discussions.py`): a mail to a batch's instructors for each post
-  in its discussion.
+  in its discussion;
+- **the lab download button** (`lab_button.py`): hidden from students who have the lab in
+  their batch's own zip;
 - **temporary patches to Frappe LMS** (`lms_patches.py`): small fixes carried only until
   a released LMS has them.
 
@@ -36,6 +38,7 @@ It holds no course content. Related repositories:
 | `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
 | `solrtraining_material/certificates.py`, `certificate_mail.html` | `due()` (pure, no Frappe) decides who gets a certificate; `on_submission` queues, `run()`/`issue()` read the LMS and insert; the mail the LMS sends with it |
 | `solrtraining_material/discussions.py`, `discussion_mail.html` | Who is mailed about a discussion post, and the text |
+| `solrtraining_material/lab_button.py` | Stands in for the LMS's `get_lesson` and takes the lab download link out of it for those students. Finds the link by its address, `/material/<chapter>/lab-<chapter>.zip`, which solrtraining.com's sync writes. Check it on an LMS upgrade |
 | `solrtraining_material/lms_patches.py` | Temporary fixes to Frappe LMS, wired in `hooks.py`; each says its issue and when to remove it |
 | `solrtraining_material/mails.py`, `enrolment_mail.html` | What the student mails share: the logo card, the instructor's signature, and the enrolment mail installed as an Email Template on every migrate |
 | `solrtraining_material/solrtraining-mail-logo.png`, `templates/emails/standard.html` | The logo in every mail, set on the outgoing Email Accounts on every migrate, and the wrapper around Frappe's own mail template that leaves out the site's name beside it. Check the wrapper on a Frappe upgrade |
@@ -61,6 +64,8 @@ It holds no course content. Related repositories:
   student may not read. Keep `due()` free of Frappe, as for the reminders.
 - **A discussion mail never costs the post.** `mail_instructors` runs inside the student's
   own request, so it catches and logs everything.
+- **Hiding the lab button never costs the lesson.** `lab_button.get_lesson` answers every
+  lesson view, so it catches and logs everything and then shows the lesson as it was.
 - **An LMS patch is temporary and says so.** It goes in `lms_patches.py` with its issue,
   the LMS version it is for and when to remove it, and it wraps the LMS's method instead of
   copying it. Report the bug upstream too. Go through the file on every LMS upgrade.

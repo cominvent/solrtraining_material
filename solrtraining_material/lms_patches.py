@@ -14,7 +14,7 @@ How:     The pages print the `price` text of the API response. The endpoints bel
          `course_price` and `paid_course` stay, and checkout works out its own amount.
 Remove:  LMS `develop` (read 2026-12-21) no longer prints it on the card, but still does
          on the course page. Once our image runs a release that has both fixed, delete
-         this file, `override_whitelisted_methods` in hooks.py and
+         this file, its entries in `override_whitelisted_methods` in hooks.py and
          tests/test_lms_patches.py.
 """
 from __future__ import annotations
