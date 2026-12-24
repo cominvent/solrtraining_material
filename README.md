@@ -57,6 +57,34 @@ Set `SOLRTRAINING_MATERIAL_XACCEL` (e.g. `/protected-material`) and add a matchi
 an `X-Accel-Redirect` and nginx streams the file. Without it, the app streams
 the bytes itself — fine for decks and lab bundles.
 
+## Whose copy it is
+
+Every deck, lab page and lab zip is marked with the name of the person it is sent to,
+while it is sent (`notice.py`; solrtraining.com issue 342):
+
+- **A deck or a lab page** gets a first line in the © comment at its top,
+  `Licensed to Kari Nordmann · 2027-02-17 · ref 3F9A-2B7C`, and
+  `<meta name="st-licensed-to" content="Kari Nordmann">`. The deck's own script shows
+  the name on its notice slide and in the footer of every slide, so a PDF made from the
+  deck has it on every page.
+- **A lab zip** gets `LICENSED-TO.txt` in its top folder: the same line with the
+  training in it, and two sentences. `./labctl` prints the line when a lab starts.
+
+The name is the account's full name. The e-mail address is never written; the
+reference is eight characters of a hash of it, and finds the account again:
+
+```python
+# bench --site lms.solrtraining.com console
+from solrtraining_material import notice
+notice.whose("3F9A-2B7C")        # → the account(s) with that reference
+```
+
+It deters and proves nothing: the file can be deleted and the name edited. Staff copies
+are marked too. The shared bundle under `/material/assets/` and pictures are not. A
+marked file is always sent by the app itself, also when X-Accel is on (below): nginx
+could only send the file as it is on disk. If marking fails, the file goes out
+unmarked and the error is logged.
+
 ## The lab download button
 
 A lab lesson has a button that downloads that one lab. A student of a batch whose own zip

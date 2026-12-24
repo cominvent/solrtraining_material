@@ -6,10 +6,12 @@ is in [`README.md`](README.md); this file is how to change it safely.
 ## What this repo is
 
 `solrtraining_material` is a small Frappe app installed on **lms.solrtraining.com**
-(Frappe LMS, Frappe 16). It does five things, and carries temporary LMS fixes:
+(Frappe LMS, Frappe 16). It does six things, and carries temporary LMS fixes:
 
 - **the material doorman** (`renderer.py`): serves decks, lab pages and lab bundles at
   `/material/…` only to staff and to students enrolled in the owning course;
+- **the student's name on each copy** (`notice.py`): a line in the © comment and a
+  `<meta>` in every deck and lab page, `LICENSED-TO.txt` in every lab zip;
 - **delivery reminders** (`reminders.py`, the doctypes and notifications): hourly mails
   before classroom days and live classes, and pre-course nudges;
 - **certificates of training** (`certificates.py`, the Delivery Certificate doctype): an
@@ -35,6 +37,7 @@ It holds no course content. Related repositories:
 | `solrtraining_material/__init__.py` | `__version__`, the only place the version is written |
 | `solrtraining_material/hooks.py` | `page_renderer`, the hourly job, `after_install`/`after_migrate`, `doc_events` |
 | `solrtraining_material/renderer.py` | Routing, access rules, path safety, X-Accel-Redirect |
+| `solrtraining_material/notice.py` | Marks a served page or zip with the name of the signed-in user. Pure but for `licensee()` and `whose()`. The marks (the comment's form, `st-licensed-to`, `LICENSED-TO.txt`) are an agreement with solrtraining.com's `content-db/notice.py`, `slides/theme/plugins/chrome.js` and `labs/bin/labctl.py`: change them on both sides |
 | `solrtraining_material/reminders.py` | `due()` (pure, no Frappe) decides what is due; `run()`/`send_for()` read the LMS and insert log rows |
 | `solrtraining_material/certificates.py`, `certificate_mail.html` | `due()` (pure, no Frappe) decides who gets a certificate; `on_submission` queues, `run()`/`issue()` read the LMS and insert; the mail the LMS sends with it |
 | `solrtraining_material/discussions.py`, `discussion_mail.html` | Who is mailed about a discussion post, and the text |
@@ -53,6 +56,9 @@ It holds no course content. Related repositories:
   lab zip whose delivery has no Delivery Reminders document is too, and a
   path that resolves outside the material root is refused. Any change to `renderer.py`
   keeps both, with a test for what it adds.
+- **Marking never costs the page, and never writes an e-mail address.** `_marked` in
+  `renderer.py` catches and logs everything and then sends the file as it is. A name is
+  cleaned (`notice.clean`) before it is written into a comment or an attribute.
 - **Keep `due()` free of Frappe** so reminder logic stays testable offline. Put LMS reads
   in `send_for()`.
 - **A reminder is never sent twice or late.** The log row's `key` is unique, and a mail

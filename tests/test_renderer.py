@@ -54,15 +54,27 @@ def get_all(doctype, filters=None, pluck=None):
     return []
 
 
+frappe._names: dict[str, str] = {}                  # user → full name
+
+
+def get_value(doctype, name, field):
+    if doctype == "User":
+        return frappe._names.get(name)
+    return {"course-a": "Course A"}.get(name) if doctype == "LMS Course" else None
+
+
+_DB.get_value = staticmethod(get_value)
 frappe.get_site_path = get_site_path
 frappe.get_roles = get_roles
 frappe.db = _DB()
 frappe.get_all = get_all
 frappe.log_error = lambda *a, **k: None
+frappe.get_traceback = lambda: ""
 frappe.utils = types.SimpleNamespace(
     get_url=lambda p: "https://lms.example.com" + p,
     quote=lambda s: s.replace(":", "%3A").replace("/", "%2F"),
     escape_html=lambda s: s,
+    getdate=lambda: __import__("datetime").date(2027, 2, 17),
 )
 sys.modules["frappe"] = frappe
 
@@ -311,6 +323,56 @@ def test_a_lab_zip_is_for_the_students_of_its_own_batch(tmp_path):
     frappe._roles = []
     frappe.session.user = "Guest"
     assert render(bundle).status_code == 302
+
+
+def test_a_served_page_and_zip_carry_the_students_name(tmp_path):
+    """solrtraining.com issue 342: the copy says whose it is, the shared bundle and the
+    pictures do not, and with X-Accel on the app still sends what it has to mark."""
+    import io, os, zipfile
+    from solrtraining_material import notice
+    setup_site(tmp_path, {"cloud-architecture": {"courses": ["course-a"]}})
+    root = tmp_path / "private" / "material"
+    (root / "cloud-architecture" / "index.html").write_text(
+        "<!doctype html>\n<!--\n  © Cominvent AS\n-->\n<html><head></head><body>deck</body></html>")
+    (root / "cloud-architecture" / "thumb.jpg").write_bytes(b"\xff\xd8jpeg")
+    with zipfile.ZipFile(root / "cloud-architecture" / "lab-cloud-architecture.zip", "w") as z:
+        z.writestr("lab-cloud-architecture/labctl", "#!/bin/sh")
+    (root / "assets").mkdir()
+    (root / "assets" / "index.html").write_text("<!doctype html>\n<html><head></head></html>")
+    frappe.session.user = "student@example.com"
+    frappe._names = {"student@example.com": "Kari Nordmann"}
+    frappe._enrollments = [{"member": "student@example.com", "course": "course-a"}]
+    ref = notice.reference("student@example.com")
+
+    for accel in (None, "/protected-material"):
+        if accel:
+            os.environ["SOLRTRAINING_MATERIAL_XACCEL"] = accel
+        page = render("material/cloud-architecture").get_data(as_text=True)
+        assert page.startswith(f"<!doctype html>\n<!--\n  Licensed to Kari Nordmann · 2027-02-17 · ref {ref}\n")
+        assert '<meta name="st-licensed-to" content="Kari Nordmann">' in page
+        assert "student@example.com" not in page
+        res = render("material/cloud-architecture/lab-cloud-architecture.zip")
+        assert "X-Accel-Redirect" not in res.headers
+        with zipfile.ZipFile(io.BytesIO(res.data)) as z:
+            text = z.read("lab-cloud-architecture/LICENSED-TO.txt").decode()
+        assert text.startswith(f"Licensed to Kari Nordmann · Course A · 2027-02-17 · ref {ref}\n")
+        assert "@" not in text
+
+    # not marked: a picture goes to nginx, and the shared bundle names nobody
+    try:
+        assert render("material/cloud-architecture/thumb.jpg").headers["X-Accel-Redirect"].endswith("thumb.jpg")
+    finally:
+        del os.environ["SOLRTRAINING_MATERIAL_XACCEL"]
+    assert b"Licensed" not in render("material/assets/index.html").data
+
+    # an account without a name is named by its reference, and a failure costs nothing
+    frappe._names = {}
+    assert f"Licensed to account {ref}" in render("material/cloud-architecture").get_data(as_text=True)
+    real, notice.licensee = notice.licensee, lambda: 1 / 0
+    try:
+        assert render("material/cloud-architecture").get_data(as_text=True).startswith("<!doctype html>\n<!--\n  ©")
+    finally:
+        notice.licensee = real
 
 
 if __name__ == "__main__":
