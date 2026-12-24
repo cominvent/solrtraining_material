@@ -28,6 +28,8 @@ from pathlib import Path
 import frappe
 from werkzeug.wrappers import Response
 
+from solrtraining_material import notice
+
 MATERIAL_SUBPATH = ("private", "material")
 MANIFEST = "material.json"          # {"<chapter-slug>": {"courses": ["<lms course>", …]}}
 STAFF_ROLES = {"System Manager", "Course Creator", "Moderator", "LMS Admin"}
@@ -81,6 +83,16 @@ def in_delivery(delivery: str) -> bool:
                              pluck="batch")
     return bool(batches and frappe.db.exists(
         "LMS Batch Enrollment", {"member": frappe.session.user, "batch": ["in", batches]}))
+
+
+def training_of(chapter: str) -> str:
+    """What a lab zip was downloaded as part of, for LICENSED-TO.txt: the delivery, or
+    the title of the first course that owns the chapter."""
+    entry = load_manifest().get(chapter) or {}
+    if entry.get("delivery"):
+        return str(entry["delivery"])
+    courses = courses_for(chapter)
+    return (frappe.db.get_value("LMS Course", courses[0], "title") or courses[0]) if courses else ""
 
 
 def is_staff() -> bool:
@@ -173,6 +185,11 @@ class MaterialRenderer:
             "Cache-Control": "private, max-age=300",
             "X-Content-Type-Options": "nosniff",
         }
+        # A deck, a lab page or a lab zip is marked with the name of whoever it is sent
+        # to (notice.py). That can only be done to bytes this app sends itself, so these
+        # files never go to nginx, whatever X-Accel says. The shared bundle is not marked.
+        if chapter not in SHARED_DIRS and notice.marks(f.name):
+            return Response(self._marked(f, chapter), status=200, mimetype=ctype, headers=headers)
         # nginx does the file I/O when X-Accel is configured for the site;
         # otherwise we stream it ourselves (fine for deck-sized assets).
         accel = os.environ.get("SOLRTRAINING_MATERIAL_XACCEL")
@@ -183,6 +200,18 @@ class MaterialRenderer:
         return Response(f.read_bytes(), status=200, mimetype=ctype, headers=headers)
 
     # ── helpers ───────────────────────────────────────────────────────────
+    def _marked(self, f: Path, chapter: str) -> bytes:
+        """The file with the student's name in it. Marking never costs the page: if it
+        fails, the file goes out as it is and the error is logged."""
+        data = f.read_bytes()
+        try:
+            name, ref = notice.licensee()
+            return notice.mark(f.name, data, name, ref, frappe.utils.getdate(),
+                               training=training_of(chapter))
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "solrtraining_material: could not mark a download")
+            return data
+
     def _forbidden(self, message: str) -> Response:
         html = (f"<!doctype html><meta charset=utf-8>"
                 f"<title>Course material — access</title>"
