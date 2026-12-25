@@ -14,8 +14,12 @@ Access rules, in order:
 
 Material (slide decks, lab instructions, lab bundles) is plain static content
 living OUTSIDE the web root, under
-    sites/<site>/private/material/<chapter-slug>/…
-so the only way to reach it is through this renderer. Content is deployed
+    sites/<site>/private/material/solr<N>/<chapter-slug>/…
+so the only way to reach it is through this renderer. The Solr major version is a
+folder around the chapters (solrtraining.com, decision 204): each version folder has
+its own material.json and its own shared assets/, so the material of two Solr versions
+is served side by side and one is never read for the other. The unversioned form of
+before, private/material/<chapter-slug>/…, is still served. Content is deployed
 separately (rsync from the solrtraining.com repo) — never baked into the image.
 """
 from __future__ import annotations
@@ -23,6 +27,8 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import posixpath
+import re
 from pathlib import Path
 
 import frappe
@@ -32,12 +38,13 @@ from solrtraining_material import notice
 
 MATERIAL_SUBPATH = ("private", "material")
 MANIFEST = "material.json"          # {"<chapter-slug>": {"courses": ["<lms course>", …]}}
+VERSION_DIR = re.compile(r"solr\d+")  # /material/solr10/<chapter-slug>/…
 STAFF_ROLES = {"System Manager", "Course Creator", "Moderator", "LMS Admin"}
 INDEX = "index.html"
 
 # Directories under the material root that are NOT a chapter and carry no course
 # content: the shared build bundle (reveal.js, the deck theme) that every deck
-# references as /material/assets/…. They are served to any signed-in user —
+# references as /material/solr<N>/assets/…. They are served to any signed-in user —
 # gating them per chapter would 403 the stylesheet and script of a deck the
 # student is entitled to, leaving them a page of unstyled HTML.
 # Keep chapter imagery in the deck's own img/ directory so it stays gated.
@@ -48,10 +55,19 @@ def material_root() -> Path:
     return Path(frappe.get_site_path(*MATERIAL_SUBPATH))
 
 
-def load_manifest() -> dict:
+def split_version(rel: str) -> tuple[str, str]:
+    """("solr10", "faceting/lab") for "solr10/faceting/lab", and ("", rel) for a path
+    with no version folder in front."""
+    first, _, rest = rel.partition("/")
+    return (first, rest) if VERSION_DIR.fullmatch(first) else ("", rel)
+
+
+def load_manifest(version: str = "") -> dict:
     """chapter-slug → {courses: [...]}. Deployed alongside the decks, so the app
-    never hardcodes curriculum. Missing manifest entry ⇒ staff-only (fail closed)."""
-    path = material_root() / MANIFEST
+    never hardcodes curriculum. Missing manifest entry ⇒ staff-only (fail closed).
+    Each Solr version folder has its own; `version` is "solr10", or "" for the
+    unversioned material of before."""
+    path = material_root() / version / MANIFEST
     if not path.exists():
         return {}
     try:
@@ -61,14 +77,14 @@ def load_manifest() -> dict:
         return {}
 
 
-def courses_for(chapter: str) -> list[str]:
+def courses_for(chapter: str, version: str = "") -> list[str]:
     """Every course that contains this chapter.
 
     A chapter sold standalone is also generated into the module course that
     contains it, so ownership is a list. `course` (singular) is still read for
     manifests written before that change.
     """
-    entry = load_manifest().get(chapter) or {}
+    entry = load_manifest(version).get(chapter) or {}
     courses = entry.get("courses") or ([entry["course"]] if entry.get("course") else [])
     return [c for c in courses if c]
 
@@ -85,13 +101,13 @@ def in_delivery(delivery: str) -> bool:
         "LMS Batch Enrollment", {"member": frappe.session.user, "batch": ["in", batches]}))
 
 
-def training_of(chapter: str) -> str:
+def training_of(chapter: str, version: str = "") -> str:
     """What a lab zip was downloaded as part of, for LICENSED-TO.txt: the delivery, or
     the title of the first course that owns the chapter."""
-    entry = load_manifest().get(chapter) or {}
+    entry = load_manifest(version).get(chapter) or {}
     if entry.get("delivery"):
         return str(entry["delivery"])
-    courses = courses_for(chapter)
+    courses = courses_for(chapter, version)
     return (frappe.db.get_value("LMS Course", courses[0], "title") or courses[0]) if courses else ""
 
 
@@ -136,7 +152,7 @@ def safe_material_file(rel_path: str) -> Path | None:
 
 
 class MaterialRenderer:
-    """Frappe page renderer for /material/<chapter>/<file>."""
+    """Frappe page renderer for /material/solr<N>/<chapter>/<file>."""
 
     def __init__(self, path: str, http_status_code: int | None = None):
         self.path = (path or "").strip("/")
@@ -152,7 +168,19 @@ class MaterialRenderer:
         if not rel:
             return self._forbidden("No material requested.")
 
-        chapter = rel.split("/")[0]
+        # Access is decided on the path the file will be read from, so `..` is worked
+        # out first: <chapter>/../<other chapter>/… must be judged as the other
+        # chapter, not as the one the student may open. A path that climbs out of the
+        # material is nobody's.
+        rel = posixpath.normpath(rel)
+        if rel == ".." or rel.startswith("../"):
+            return Response("Not found.", status=404, mimetype="text/plain")
+        # The chapter is the first folder inside the version folder, and it is looked
+        # up in that version's manifest and in no other.
+        version, inner = split_version(rel)
+        if not inner:
+            return self._forbidden("No material requested.")
+        chapter = inner.split("/")[0]
 
         if frappe.session.user == "Guest":
             target = frappe.utils.get_url(f"/material/{rel}")
@@ -160,8 +188,8 @@ class MaterialRenderer:
                 "Location": f"/login?redirect-to={frappe.utils.quote(target)}"})
 
         if not is_staff() and chapter not in SHARED_DIRS:
-            delivery = (load_manifest().get(chapter) or {}).get("delivery")
-            courses = courses_for(chapter)
+            delivery = (load_manifest(version).get(chapter) or {}).get("delivery")
+            courses = courses_for(chapter, version)
             if delivery:
                 if not in_delivery(delivery):
                     return self._forbidden(
@@ -189,7 +217,8 @@ class MaterialRenderer:
         # to (notice.py). That can only be done to bytes this app sends itself, so these
         # files never go to nginx, whatever X-Accel says. The shared bundle is not marked.
         if chapter not in SHARED_DIRS and notice.marks(f.name):
-            return Response(self._marked(f, chapter), status=200, mimetype=ctype, headers=headers)
+            return Response(self._marked(f, chapter, version), status=200, mimetype=ctype,
+                            headers=headers)
         # nginx does the file I/O when X-Accel is configured for the site;
         # otherwise we stream it ourselves (fine for deck-sized assets).
         accel = os.environ.get("SOLRTRAINING_MATERIAL_XACCEL")
@@ -200,14 +229,14 @@ class MaterialRenderer:
         return Response(f.read_bytes(), status=200, mimetype=ctype, headers=headers)
 
     # ── helpers ───────────────────────────────────────────────────────────
-    def _marked(self, f: Path, chapter: str) -> bytes:
+    def _marked(self, f: Path, chapter: str, version: str = "") -> bytes:
         """The file with the student's name in it. Marking never costs the page: if it
         fails, the file goes out as it is and the error is logged."""
         data = f.read_bytes()
         try:
             name, ref = notice.licensee()
             return notice.mark(f.name, data, name, ref, frappe.utils.getdate(),
-                               training=training_of(chapter))
+                               training=training_of(chapter, version))
         except Exception:
             frappe.log_error(frappe.get_traceback(), "solrtraining_material: could not mark a download")
             return data

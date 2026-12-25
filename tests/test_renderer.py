@@ -211,6 +211,24 @@ def test_path_traversal_is_refused(tmp_path):
     assert res.status_code == 404
 
 
+def test_one_chapter_does_not_open_another_by_climbing(tmp_path):
+    """Access is judged on the path the file is read from. Before 0.7.0 it was judged on
+    the first folder as written, so <my chapter>/../<another chapter>/… served the other
+    chapter to a student of mine."""
+    setup_site(tmp_path, {"cloud-architecture": {"courses": ["c"]}, "faceting": {"courses": ["f"]}})
+    other = tmp_path / "private" / "material" / "faceting"
+    other.mkdir()
+    (other / "index.html").write_text("<h1>faceting deck</h1>")
+    frappe.session.user = "s@example.com"
+    frappe._enrollments = [{"member": "s@example.com", "course": "c"}]
+    assert render("material/cloud-architecture/index.html").status_code == 200
+    res = render("material/cloud-architecture/../faceting/index.html")
+    assert res.status_code == 403 and b"faceting deck" not in res.get_data()
+    assert render("material/assets/../faceting/index.html").status_code == 403
+    # ./ and a doubled slash are still the chapter they name
+    assert render("material/./cloud-architecture//index.html").status_code == 200
+
+
 def test_lab_assets_share_the_same_gate(tmp_path):
     """Lab instructions live behind the same access rules as the slides."""
     setup_site(tmp_path, {"cloud-architecture": {"course": "c"}})
@@ -390,3 +408,80 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{len(tests) - failed}/{len(tests)} passed")
     sys.exit(1 if failed else 0)
+
+
+# ── the Solr version folder (solrtraining.com, decision 204) ────────────────
+def versioned_site(tmp: Path) -> None:
+    """Solr 10 and Solr 11 material side by side, each with its own manifest: the same
+    chapter belongs to a different course in each."""
+    setup_site(tmp, {})
+    for version, course in (("solr10", "ca-v10"), ("solr11", "ca-v11")):
+        root = tmp / "private" / "material" / version
+        (root / "cloud-architecture").mkdir(parents=True)
+        (root / "cloud-architecture" / "index.html").write_text(f"<h1>{version} deck</h1>")
+        (root / "cloud-architecture" / "lab.html").write_text(f"<h1>{version} lab</h1>")
+        (root / "assets").mkdir()
+        (root / "assets" / "deck.js").write_text(f"reveal('{version}')")
+        (root / "WINDOWS.html").write_text("<h1>WSL2</h1>")
+        (root / "material.json").write_text(json.dumps({
+            "cloud-architecture": {"course": course, "courses": [course]},
+            "WINDOWS": {"course": course, "courses": [course]}}))
+
+
+def test_a_version_folder_has_its_own_manifest(tmp_path):
+    versioned_site(tmp_path)
+    frappe.session.user = "student@example.com"
+    frappe._enrollments = [{"member": "student@example.com", "course": "ca-v10"}]
+    res = render("material/solr10/cloud-architecture")
+    assert res.status_code == 200 and b"solr10 deck" in res.get_data()
+    # Frappe has taken .html off the path
+    assert b"solr10 lab" in render("material/solr10/cloud-architecture/lab").get_data()
+    assert render("material/solr10/WINDOWS").status_code == 200
+    # The Solr 10 course does not open the Solr 11 material, and the other way round
+    assert render("material/solr11/cloud-architecture").status_code == 403
+    assert render("material/solr11/WINDOWS").status_code == 403
+    frappe._enrollments = [{"member": "student@example.com", "course": "ca-v11"}]
+    assert render("material/solr10/cloud-architecture").status_code == 403
+    assert b"solr11 deck" in render("material/solr11/cloud-architecture").get_data()
+
+
+def test_a_version_folder_fails_closed(tmp_path):
+    versioned_site(tmp_path)
+    frappe.session.user = "student@example.com"
+    frappe._enrollments = [{"member": "student@example.com", "course": "ca-v10"}]
+    assert render("material/solr10").status_code == 403            # the folder itself
+    assert render("material/solr10/").status_code == 403
+    assert render("material/solr10/material.json").status_code == 403
+    assert render("material/solr10/no-such-chapter/index.html").status_code == 403
+    assert render("material/solr12/cloud-architecture").status_code == 403   # no manifest
+    assert render("material/solr10/cloud-architecture/../../../secret.txt").status_code == 404
+    # Entitled to Solr 10 only: climbing out of the chapter into Solr 11 is judged as
+    # Solr 11 material
+    assert render("material/solr10/cloud-architecture/../../solr11/cloud-architecture/index.html"
+                  ).status_code == 403
+    frappe.session.user = "Guest"
+    res = render("material/solr10/cloud-architecture")
+    assert res.status_code == 302 and "solr10" in res.headers["Location"]
+
+
+def test_the_shared_bundle_of_a_version_is_for_any_signed_in_user(tmp_path):
+    versioned_site(tmp_path)
+    frappe.session.user = "nobody@example.com"
+    frappe._enrollments = []
+    res = render("material/solr10/assets/deck.js")
+    assert res.status_code == 200 and b"reveal('solr10')" in res.get_data()
+    frappe.session.user = "Guest"
+    assert render("material/solr10/assets/deck.js").status_code == 302
+
+
+def test_a_page_under_a_version_folder_is_marked_with_the_students_name(tmp_path):
+    versioned_site(tmp_path)
+    frappe.session.user = "student@example.com"
+    frappe._names = {"student@example.com": "Kari Nordmann"}
+    frappe._enrollments = [{"member": "student@example.com", "course": "ca-v10"}]
+    (tmp_path / "private" / "material" / "solr10" / "cloud-architecture" / "lab.html").write_text(
+        "<!doctype html>\n<!--\n  © Cominvent AS\n-->\n<html><head></head><body>lab</body></html>")
+    page = render("material/solr10/cloud-architecture/lab").get_data(as_text=True)
+    assert "Licensed to Kari Nordmann" in page
+    assert '<meta name="st-licensed-to" content="Kari Nordmann">' in page
+    frappe._names = {}

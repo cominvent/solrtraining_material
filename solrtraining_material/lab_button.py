@@ -8,7 +8,7 @@ The lesson is one text for everybody, so the button is taken out of the answer t
 browser: `get_lesson` below stands in for the LMS's own (`override_whitelisted_methods` in
 hooks.py). Nothing is stored, and the zip itself is still served to whoever may have it.
 
-Which labs a batch's zip holds is in its material.json entry:
+Which labs a batch's zip holds is in its entry in the material.json of its Solr version:
     "labs-<delivery>": {"delivery": "<slug>", "chapters": ["<chapter-slug>", …]}
 A lab that is not on that list keeps its button, because the student has no other way to
 get it. So does every lab while the entry has no list.
@@ -22,20 +22,23 @@ import frappe
 
 from solrtraining_material.renderer import in_delivery, load_manifest
 
-# The link to a chapter's own lab zip, as solrtraining.com's sync writes it.
+# The link to a chapter's own lab zip, as solrtraining.com's sync writes it: under the
+# folder of its Solr version, /material/solr10/<chapter>/lab-<chapter>.zip, or without
+# one in a lesson synced before the versions had folders.
 LAB_ZIP_LINK = re.compile(
-    r"""<a\b[^>]*\bhref=["'](?:https?://[^/"']+)?/material/([^/"']+)/lab-\1\.zip["'][^>]*>.*?</a>""",
+    r"""<a\b[^>]*\bhref=["'](?:https?://[^/"']+)?/material/(?:(solr\d+)/)?([^/"']+)/lab-\2\.zip["'][^>]*>.*?</a>""",
     re.S | re.I)
 
 
-def in_a_batch_zip(chapter: str) -> bool:
-    """The current user is a student of a batch whose zip holds this chapter's lab."""
+def in_a_batch_zip(chapter: str, version: str = "") -> bool:
+    """The current user is a student of a batch whose zip holds this chapter's lab. The
+    zip is looked for in the manifest of the lab's own Solr version."""
     return any(chapter in (entry.get("chapters") or []) and in_delivery(entry["delivery"])
-               for entry in load_manifest().values() if entry.get("delivery"))
+               for entry in load_manifest(version).values() if entry.get("delivery"))
 
 
 def without_lab_buttons(html: str) -> str:
-    return LAB_ZIP_LINK.sub(lambda m: "" if in_a_batch_zip(m.group(1)) else m.group(0), html)
+    return LAB_ZIP_LINK.sub(lambda m: "" if in_a_batch_zip(m.group(2), m.group(1) or "") else m.group(0), html)
 
 
 def without_buttons_in_blocks(content: str) -> str:
