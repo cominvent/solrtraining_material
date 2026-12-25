@@ -1,0 +1,60 @@
+{% extends "templates/web.html" %}
+{# The student's choice about news of new courses. course_news.py finds out whose page it
+   is: the address of a valid link from a mail, otherwise whoever is signed in. #}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_content %}
+<div class="course-news" style="max-width: 36rem; margin: 3rem auto; line-height: 1.6">
+    <h1 style="font-size: 1.5rem; margin-bottom: 1rem">News about courses</h1>
+    {% if account %}
+    <p>We can send you an e-mail when a new or updated course is released on
+        solrtraining.com, a few times a year at the most. Mails about a course you are
+        taking, such as reminders and your certificate, are sent in any case.</p>
+    <p>For <strong>{{ account | e }}</strong> this is
+        <strong id="course-news-state">{{ "on" if on else "off" }}</strong>.</p>
+    <p><button class="btn btn-primary" id="course-news-button" data-on="{{ 0 if on else 1 }}">
+        {{ "Stop these mails" if on else "Yes, tell me about new courses" }}</button></p>
+    <p id="course-news-done" role="status" style="color: #2e7d32"></p>
+    {% else %}
+    <p>Here you choose whether we may send you an e-mail when a new or updated course is
+        released.</p>
+    <p><a class="btn btn-primary" href="{{ login }}">Log in to see your choice</a></p>
+    {% if frappe.form_dict.key %}<p>The link you followed is not valid any more.</p>{% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+{% if account %}
+<script>
+frappe.ready(function () {
+    var button = document.getElementById("course-news-button");
+    button.addEventListener("click", function () {
+        var on = button.dataset.on === "1";
+        button.disabled = true;
+        // fetch, not frappe.call: a POST is what the server takes, and its token is on the page
+        fetch("/api/method/solrtraining_material.news.choose", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json",
+                       "X-Frappe-CSRF-Token": frappe.csrf_token || "" },
+            body: JSON.stringify({ on: on ? 1 : 0, user: {{ link_user | tojson }}, key: {{ link_key | tojson }} })
+        }).then(function (reply) {
+            var done = document.getElementById("course-news-done");
+            if (!reply.ok) {
+                done.style.color = "#c62828";
+                done.textContent = "That did not work. Log in and try again.";
+                return;
+            }
+            document.getElementById("course-news-state").textContent = on ? "on" : "off";
+            button.dataset.on = on ? "0" : "1";
+            button.textContent = on ? "Stop these mails" : "Yes, tell me about new courses";
+            done.style.color = "#2e7d32";
+            done.textContent = on ? "Saved. We will tell you about new courses."
+                                  : "Saved. You will get no such mails.";
+        }).finally(function () { button.disabled = false; });
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

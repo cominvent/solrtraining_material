@@ -16,6 +16,7 @@ after_install = [
 	"solrtraining_material.mails.install_enrolment_mail",
 	"solrtraining_material.certificates.install_certificate_mail",
 	"solrtraining_material.mails.install_mail_logo",
+	"solrtraining_material.news.install_fields",
 ]
 after_migrate = after_install
 # For the enrolment mail's template, and the certificate mail's
@@ -23,6 +24,9 @@ jinja = {
 	"methods": [
 		"solrtraining_material.mails.training_facts",
 		"solrtraining_material.mails.instructor",
+		# For any mail: the student's choice about news of new courses, and the link to it
+		"solrtraining_material.news.course_news_wanted",
+		"solrtraining_material.news.course_news_link",
 	]
 }
 # A log row or a batch's settings must not stop anyone deleting the batch or the student.
@@ -51,4 +55,13 @@ override_whitelisted_methods = {
 	# Not a patch, and stays: a student whose batch has its own labs zip does not see the
 	# download button of the single lab (cominvent/solrtraining.com#337).
 	"lms.lms.utils.get_lesson": "solrtraining_material.lab_button.get_lesson",
+	# Not a patch, and stays: the sign-up form's box about news of new courses
+	# (cominvent/solrtraining.com#343). Both sign-ups, since the LMS shows Frappe's form
+	# when LMS Settings asks for neither a user category nor a custom text.
+	"lms.lms.user.sign_up": "solrtraining_material.news.lms_sign_up",
+	"frappe.core.doctype.user.user.sign_up": "solrtraining_material.news.frappe_sign_up",
 }
+
+# The sign-up form, with the box about news of new courses added to the LMS's own form.
+# Frappe takes the last app's answer; this app is installed after the LMS.
+signup_form_template = "solrtraining_material.news.signup_template"
