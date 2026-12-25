@@ -22,15 +22,28 @@ path. It answers only for `/material/…`:
 | Anyone else | 403 with a friendly page |
 
 Access is **fail-closed**: a chapter missing from the manifest is staff-only, and
-path traversal out of the material root is refused.
+path traversal out of the material root is refused. Access is judged on the path the
+file is read from, so `<chapter>/../<another chapter>/…` is judged as the other chapter.
 
 ### Where the files live
 
 ```
-sites/<site>/private/material/material.json       ← manifest: chapter slug → course
-sites/<site>/private/material/<chapter-slug>/…    ← deck (index.html, assets),
-                                                     lab.html, lab-<slug>.zip
+sites/<site>/private/material/solr10/material.json       ← manifest: chapter slug → course
+sites/<site>/private/material/solr10/<chapter-slug>/…    ← deck (index.html, assets),
+                                                            lab.html, lab-<slug>.zip
+sites/<site>/private/material/solr10/assets/…            ← the shared bundle
 ```
+
+**The Solr major version is a folder around the material** (`solr10`, later `solr11`),
+served at `/material/solr10/<chapter-slug>/…`. Each version folder has its own
+`material.json` and its own `assets/`, and a path is looked up in the manifest of its
+own version and in no other. So the material of two Solr versions is served side by
+side, a course of one version does not open the other's, and a deploy of one cannot
+break the other. The same chapter slug means the same chapter in both.
+
+The form without a version folder, `private/material/<chapter-slug>/…` with a
+`material.json` beside the chapters, is still served, because the app and the material
+are deployed separately and in either order.
 
 `private/` is outside the web root, so nginx cannot serve these directly — every
 request goes through the access check.
@@ -80,7 +93,7 @@ notice.whose("3F9A-2B7C")        # → the account(s) with that reference
 ```
 
 It deters and proves nothing: the file can be deleted and the name edited. Staff copies
-are marked too. The shared bundle under `/material/assets/` and pictures are not. A
+are marked too. The shared bundle under `/material/solr10/assets/` and pictures are not. A
 marked file is always sent by the app itself, also when X-Accel is on (below): nginx
 could only send the file as it is on disk. If marking fails, the file goes out
 unmarked and the error is logged.

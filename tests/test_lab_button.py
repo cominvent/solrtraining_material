@@ -65,7 +65,8 @@ class LabButton(unittest.TestCase):
             self.mod = importlib.import_module("solrtraining_material.lab_button")
         sys.modules.pop("solrtraining_material.renderer", None)
         self.deliveries, self.manifest = {"tromso"}, MANIFEST
-        self.mod.load_manifest = lambda: self.manifest
+        self.seen = []
+        self.mod.load_manifest = lambda version="": self.seen.append(version) or self.manifest
         self.mod.in_delivery = lambda d: d in self.deliveries
 
     def get(self, response):
@@ -96,6 +97,15 @@ class LabButton(unittest.TestCase):
     def test_a_full_address_is_the_same_link(self):
         full = ZIP.replace('"/material', '"https://lms.solrtraining.com/material')
         self.assertEqual(self.texts(lesson(para(full + PAGE))), [PAGE])
+
+    def test_a_link_under_a_solr_version_folder_is_the_same_link(self):
+        """solrtraining.com, decision 204: /material/solr10/<chapter>/lab-<chapter>.zip.
+        The zip is looked for in that version's manifest."""
+        versioned = ZIP.replace("/material/faceting/", "/material/solr10/faceting/")
+        self.assertEqual(self.texts(lesson(para(versioned + PAGE), body=f"<p>{versioned}</p>")),
+                         [PAGE])
+        self.assertEqual(self.response["body"], "<p></p>")
+        self.assertEqual(set(self.seen), {"solr10"})
 
     def test_other_links_are_left_alone(self):
         other = '<a href="/material/labs-tromso/solrtraining-labs.zip">All labs</a>'
