@@ -1,0 +1,50 @@
+{# Added after the sign-up form of the LMS or of Frappe (news.py, signup_template).
+   Neither form has a place for one more field, so the box is put into the form by
+   script, and its answer travels with the form's own request: `course_news=1` when it
+   is ticked, nothing otherwise. The box is never ticked for the student.
+   If a later LMS changes its form so that the box finds no place, the form works as
+   before, without the box. Check this file on every LMS upgrade. #}
+<script>
+(function () {
+    var METHODS = ["lms.lms.user.sign_up", "frappe.core.doctype.user.user.sign_up"];
+
+    function add_box() {
+        if (document.getElementById("signup_course_news")) return;
+        var form = document.querySelector("form.signup-form, form.form-signup");
+        var body = form && form.querySelector(".page-card-body");
+        if (!body) return;
+        var group = document.createElement("div");
+        group.className = "form-group flex flex-col items-start gap-1.5 mb-0";
+        var label = document.createElement("label");
+        label.className = "flex items-start gap-2 text-p-sm text-ink-gray-7 mb-0";
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.id = "signup_course_news";
+        box.className = "shrink-0 mt-1";
+        box.autocomplete = "off";
+        var text = document.createElement("span");
+        text.textContent = {{ "Tell me by e-mail when new or updated courses are released. You can change this at any time." | tojson }};
+        label.appendChild(box);
+        label.appendChild(text);
+        group.appendChild(label);
+        body.appendChild(group);
+    }
+
+    function send_answer() {
+        if (!window.frappe || !frappe.call || frappe.call.course_news) return;
+        var call = frappe.call;
+        frappe.call = function (opts) {
+            var box = document.getElementById("signup_course_news");
+            if (opts && METHODS.indexOf(opts.method) !== -1 && box && box.checked) {
+                opts.args = Object.assign({}, opts.args, { course_news: 1 });
+            }
+            return call.apply(this, arguments);
+        };
+        frappe.call.course_news = true;
+    }
+
+    function start() { add_box(); send_answer(); }
+    if (window.frappe && frappe.ready) frappe.ready(start);
+    else document.addEventListener("DOMContentLoaded", start);
+})();
+</script>

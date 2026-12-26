@@ -236,6 +236,39 @@ The setting is the site's, so a certificate issued by hand for a course gets the
 Badges need nothing from this app: an `LMS Badge` with a condition on `LMS Quiz
 Submission` is awarded by the LMS itself, and the sync writes those.
 
+## News about new courses: the student's choice
+
+Marketing mail to a person needs that person's consent, so nobody is mailed about a new
+course unless they have said yes. `news.py` keeps the answer on the User, off until the
+student turns it on, with when and where it was last given (`st_course_news`,
+`st_course_news_at`, `st_course_news_from`; the fields are made on every migrate).
+
+The student meets the question in three places:
+
+| Where | How |
+|---|---|
+| The sign-up form | An unticked box under the form's own fields: "Tell me by e-mail when new or updated courses are released. You can change this at any time." The form is the LMS's own (or Frappe's, when LMS Settings asks for neither a user category nor a custom text), with the box added by `templates/includes/course_news_signup.html`. A ticked box travels with the sign-up as `course_news=1`, and `news.lms_sign_up` saves it once the LMS has made the account |
+| `/course-news` | A page that shows the answer and one button to change it. For whoever is signed in, and for anybody who follows a link from a mail, without logging in |
+| The certificate mail | A student who has not said yes gets one more paragraph with a link to the page. The link asks; only the button on the page answers, so a mail scanner that opens every link cannot say yes for anybody |
+
+The LMS's own profile page cannot take a field from an app: it is part of the LMS's
+browser application. To give students a way to the page from inside the LMS, add a row
+to **LMS Settings → Sidebar**: type *Route* or *External*, address `/course-news`.
+
+This app sends no news. A script that does asks `news.subscribers()` for who may be
+mailed (said yes, has logged in at least once, account enabled: a box ticked on the
+sign-up form for an address that never logged in is no consent, since anybody can type
+an address there), and puts `{{ course_news_link(user) }}` in the mail as its way out.
+The link carries a key made from the site's `encryption_key`, good for that address and
+this purpose only.
+
+**Not tried on a site.** The tests stub Frappe, and the box and the page were tried in a
+browser against the LMS's form (v16.8.0) with a stubbed server. After the first deploy,
+check on the site: the box is on the sign-up form, a new account made with it ticked has
+the field set on its User, `/course-news` shows and changes it, and the form still signs
+up with the box unticked. Check `course_news_signup.html` on every LMS upgrade: if the
+form changes so that the box finds no place, sign-up works as before, without the box.
+
 ## Discussion mails to the instructors
 
 The LMS tells people about a post in a batch's discussion only inside the LMS: its

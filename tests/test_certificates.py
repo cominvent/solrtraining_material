@@ -209,6 +209,17 @@ class Wiring(unittest.TestCase):
         text, _ = mail(batch_name=None, batch_title="", course_title="D1")
         self.assertIn("You have completed D1.", text)
         self.assertTrue(text.endswith("on the site. Solrtraining.com"), text)
+        # the question about news of new courses: only to who has not said yes
+        news = {"course_news_wanted": lambda user: user == "yes@example.com",
+                "course_news_link": lambda user: "https://lms/course-news?user=" + user}
+        text, html = mail(batch_name=None, batch_title="", course_title="D1", **news,
+                          doc=SimpleNamespace(member="no@example.com"))
+        self.assertIn("Would you like an e-mail when a new or updated course is released? "
+                      "It is off until you say yes: Yes, tell me about new courses", text)
+        self.assertIn('href="https://lms/course-news?user=no@example.com"', html)
+        text, _ = mail(batch_name=None, batch_title="", course_title="D1", **news,
+                       doc=SimpleNamespace(member="yes@example.com"))
+        self.assertNotIn("Would you like", text)
         subject = env.from_string(certificates.MAIL_SUBJECT).render(
             batch_title="", course_title="D1")
         self.assertEqual(subject, "Your certificate of training: D1")

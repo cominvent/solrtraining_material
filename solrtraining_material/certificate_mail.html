@@ -4,4 +4,8 @@
 <p>{% if batch_name %}You have passed the exam of <strong>{{ batch_title | e }}</strong>. Congratulations!{% else %}You have completed <strong>{{ course_title | e }}</strong>. Congratulations!{% endif %} Your certificate of training is ready:<br>
 <a href="{{ link }}">Download the certificate (PDF)</a></p>
 <p>You need to be logged in to open it. It is also on your profile page on the site.</p>
+{%- if doc and doc.member and not course_news_wanted(doc.member) %}
+<p>Would you like an e-mail when a new or updated course is released? It is off until you say yes:<br>
+<a href="{{ course_news_link(doc.member) }}">Yes, tell me about new courses</a></p>
+{%- endif %}
 <p>{% if who.name %}{{ who.name | e }}, {% endif %}Solrtraining.com</p>
